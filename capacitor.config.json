@@ -1,0 +1,6 @@
+{
+  "appId": "de.foxps5.app",
+  "appName": "Fox PS5",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0c0c0f" }
+}

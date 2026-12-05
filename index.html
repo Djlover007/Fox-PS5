@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fox PS5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#f7f5f2; --surface:#ffffff; --surface2:#efebe6; --fg:#17130f; --muted:#6f685f; --line:#e6e0d9;
+  --accent:#e8640c; --accent-ink:#ffffff; --accent-soft:#fde6d4;
+  --green:#14a37f; --green-soft:#d9f2ea; --brand:#111114; --good:#178a5a; --good-soft:#dcf3e6; --bad:#d0342c; --bad-soft:#fbe3e1;
+  --shadow:rgba(40,24,10,.14);
+  --font-display:'Bricolage Grotesque','Figtree',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-body:'Figtree',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c0c0f;--surface:#18181d;--surface2:#232329;--fg:#f4f4f6;--muted:#a4a4ae;--line:#2b2b32;
+    --accent:#ff7a1a;--accent-ink:#1b0c02;--accent-soft:rgba(255,122,26,.16);
+    --green:#2cc79c;--green-soft:rgba(44,199,156,.15);--good:#4cd08f;--good-soft:rgba(76,208,143,.14);--bad:#ff6f61;--bad-soft:rgba(255,111,97,.14);
+    --shadow:rgba(0,0,0,.55);color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c0c0f;--surface:#18181d;--surface2:#232329;--fg:#f4f4f6;--muted:#a4a4ae;--line:#2b2b32;
+  --accent:#ff7a1a;--accent-ink:#1b0c02;--accent-soft:rgba(255,122,26,.16);
+  --green:#2cc79c;--green-soft:rgba(44,199,156,.15);--good:#4cd08f;--good-soft:rgba(76,208,143,.14);--bad:#ff6f61;--bad-soft:rgba(255,111,97,.14);
+  --shadow:rgba(0,0,0,.55);color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--fg);font:400 16px/1.45 var(--font-body);
+  padding-top:env(safe-area-inset-top,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Kopf */
+.head{display:flex;align-items:center;gap:10px;padding:12px 16px 6px;flex:none}
+.logo{width:40px;height:40px;border-radius:12px;background:var(--brand);display:grid;place-items:center;flex:none}
+.logo svg{width:30px;height:30px}
+.brand{flex:1;min-width:0;display:flex;flex-direction:column}
+.brand b{font:800 25px/1.05 var(--font-display);letter-spacing:-.02em}
+.brand small{font-size:12px;color:var(--muted);letter-spacing:.04em;margin-top:2px}
+.brand small span{color:var(--accent);font-weight:700}
+.ib{width:44px;height:44px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;color:var(--fg)}
+.ib:active{background:var(--surface2)}
+
+main{flex:1;min-height:0;overflow-y:auto;padding:6px 16px 24px;-webkit-overflow-scrolling:touch}
+.view{display:flex;flex-direction:column;gap:14px;max-width:680px;margin:0 auto}
+h2{font:700 22px/1.2 var(--font-display);margin:6px 0 0;letter-spacing:-.01em;text-wrap:balance}
+.hint{color:var(--muted);font-size:14px;margin:0}
+.lbl{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px}
+
+/* Bausteine */
+.box{background:var(--surface);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 0 var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:0;border-radius:14px;padding:12px 16px;font-weight:700;font-size:15px;background:var(--surface2);color:var(--fg);display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:46px}
+.btn.pri{background:var(--accent);color:var(--accent-ink)}
+.btn.grn{background:var(--green);color:#fff}
+.btn.sm{min-height:38px;padding:7px 12px;font-size:14px;border-radius:12px}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.5}
+.btn svg.i{width:18px;height:18px}
+select,input[type=text],input[type=password],textarea{width:100%;border:0;border-radius:12px;background:var(--surface2);padding:12px 14px;color:var(--fg)}
+select{height:46px;padding:0 12px;font-weight:600}
+textarea{min-height:84px;resize:none;font-size:18px;line-height:1.4}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{white-space:nowrap;flex:none;border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 13px;font-weight:600;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
+.chips.scroll::-webkit-scrollbar{display:none}
+.chip.add{border-style:dashed;color:var(--muted)}
+
+.prog{height:8px;border-radius:4px;background:var(--surface2);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.empty{text-align:center;color:var(--muted);padding:28px 16px;display:flex;flex-direction:column;gap:12px;align-items:center}
+.empty svg{width:64px;height:64px}
+
+/* Navigation unten */
+.bnav{flex:none;display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+.bnav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;font-size:12px;font-weight:600;color:var(--muted)}
+.bnav button .pill{width:56px;height:30px;border-radius:15px;display:grid;place-items:center}
+.bnav button[aria-current="page"]{color:var(--fg)}
+.bnav button[aria-current="page"] .pill{background:var(--accent-soft);color:var(--accent)}
+.bnav .badge{position:absolute;margin:-16px 0 0 24px;min-width:18px;height:18px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+
+/* Blatt von unten */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.open{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--bg);border-radius:24px 24px 0 0;max-height:88%;overflow-y:auto;padding:10px 18px calc(22px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .25s ease;display:flex;flex-direction:column;gap:12px}
+.sheet.open{transform:none}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:var(--line);align-self:center;margin-bottom:4px}
+.sheet h3{font:700 21px/1.2 var(--font-display);margin:0}
+.srow{background:var(--surface);border-radius:16px;padding:13px 14px;display:flex;flex-direction:column;gap:8px}
+.srow.line{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}
+.srow small{color:var(--muted);font-size:13.5px}
+.sw{appearance:none;width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;flex:none;transition:background .2s}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw:checked{background:var(--green)}
+.sw:checked::after{transform:translateX(20px)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--fg);color:var(--bg);padding:13px 16px;border-radius:14px;font-size:15px;box-shadow:0 8px 24px var(--shadow);opacity:0;transform:translateY(10px);transition:opacity .2s,transform .2s;pointer-events:none;max-width:560px;margin:0 auto}
+.toast.on{opacity:1;transform:none}
+.spin{display:inline-block;width:18px;height:18px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+#splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);transition:opacity .45s ease,visibility 0s .45s}
+#splash.hide{opacity:0;visibility:hidden}
+#splash .sp-logo{width:104px;height:104px;border-radius:30px;display:grid;place-items:center;background:var(--brand);box-shadow:0 14px 34px var(--shadow);animation:spPop .6s cubic-bezier(.2,.9,.3,1.3) both}
+#splash .sp-logo svg{width:74px;height:74px}
+#splash b{font:800 32px/1.1 var(--font-display);letter-spacing:-.02em;margin-top:8px;animation:spUp .5s .15s ease both}
+#splash small{font-size:14px;color:var(--muted);letter-spacing:.06em;animation:spUp .5s .3s ease both}
+#splash small span{color:var(--accent);font-weight:700}
+@keyframes spPop{from{transform:scale(.6);opacity:0}}
+@keyframes spUp{from{transform:translateY(10px);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Fox PS5 */
+.logo,#splash .sp-logo{box-shadow:inset 0 0 0 1px var(--line)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:5px;vertical-align:1px}
+.dot.on{background:var(--good)}
+.inrow{display:flex;gap:8px}
+.inrow input{flex:1;min-width:0;font-size:16px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ok{color:var(--good);font-weight:700}
+.chip.open{border-color:var(--good);color:var(--good)}
+.chip.shut{opacity:.55}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14.5px}
+.steps b{color:var(--accent)}
+details summary{cursor:pointer;font-weight:700;color:var(--muted);font-size:14px;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details[open] summary{margin-bottom:10px}
+.crumbs{display:flex;gap:4px;align-items:center;overflow-x:auto;scrollbar-width:none;white-space:nowrap;margin:0 -16px;padding:0 16px}
+.crumbs::-webkit-scrollbar{display:none}
+.crumbs button{border:0;background:var(--surface);border-radius:10px;padding:6px 10px;font-weight:600;font-size:14px;flex:none}
+.crumbs button:last-child{background:var(--accent-soft);color:var(--accent)}
+.crumbs span{color:var(--muted);flex:none}
+.tools{display:flex;gap:6px;align-items:center}
+.tools .grow{flex:1}
+.flist{background:var(--surface);border-radius:20px;overflow:hidden;box-shadow:0 1px 0 var(--line)}
+.fr{display:flex;align-items:center;gap:12px;padding:10px 6px 10px 14px;border-bottom:1px solid var(--line);min-height:60px}
+.fr:last-child{border-bottom:0}
+.fr .fi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--surface2);color:var(--muted)}
+.fr .fi.d{background:var(--accent-soft);color:var(--accent)}
+.fr .tx{flex:1;min-width:0;border:0;background:none;text-align:left;padding:0}
+.fr .tx b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr .tx small{color:var(--muted);font-size:13px}
+.xf{background:var(--surface);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 0 var(--line)}
+.xf .top{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.xf .top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xf small{color:var(--muted)}
+.pl{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:18px;padding:12px 8px 12px 14px;box-shadow:0 1px 0 var(--line)}
+.pl .fi{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:#286ee6;color:#fff;font:800 12px/1 var(--font-body);flex:none}
+.pl .tx{flex:1;min-width:0}
+.pl .tx b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .tx small{color:var(--muted);font-size:13px}
+.found{display:flex;align-items:center;gap:10px;background:var(--surface2);border-radius:14px;padding:10px 12px}
+.found .tx{flex:1;min-width:0}
+.found .chips{gap:4px;margin-top:4px}
+.found .chip{padding:3px 9px;font-size:12px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="fox" viewBox="0 0 112 108">
+      <polygon fill="#F57C1F" points="12,10 38,30 62,30 88,10 93,50 50,93 7,50"/><polygon fill="#FFF1DC" points="7,50 38,60 50,93"/><polygon fill="#FFF1DC" points="93,50 62,60 50,93"/><polygon fill="#D65C0C" points="17,19 31,31 18,42"/><polygon fill="#D65C0C" points="83,19 69,31 82,42"/><polygon fill="#2A1608" points="30,47 42,52 31,54"/><polygon fill="#2A1608" points="70,47 58,52 69,54"/><polygon fill="#2A1608" points="43,81 57,81 50,93"/>
+      <circle cx="83" cy="83" r="23" fill="#fff"/><circle cx="83" cy="83" r="20" fill="#286EE6"/><rect x="68" y="76" width="30" height="16" rx="7" fill="#fff"/><ellipse cx="72" cy="88" rx="5" ry="8" fill="#fff"/><ellipse cx="94" cy="88" rx="5" ry="8" fill="#fff"/><path d="M72 84h6M75 81v6" stroke="#286EE6" stroke-width="2.2" stroke-linecap="round"/><circle cx="90.5" cy="82" r="1.6" fill="#286EE6"/><circle cx="93.5" cy="85.5" r="1.6" fill="#286EE6"/>
+    </symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-newdir" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  </defs>
+</svg>
+
+<div id="splash" aria-hidden="true"><div class="sp-logo"><svg viewBox="0 0 112 108"><use href="#fox"/></svg></div><b>Fox PS5</b><small>Design by <span>Mr.Fox</span></small></div>
+
+<header class="head">
+  <div class="logo"><svg viewBox="0 0 112 108" aria-hidden="true"><use href="#fox"/></svg></div>
+  <div class="brand"><b>Fox PS5</b><small id="stat"><i class="dot"></i>Nicht verbunden</small></div>
+  <button class="ib" data-act="settings" aria-label="Einstellungen"><svg class="i"><use href="#i-gear"/></svg></button>
+</header>
+
+<main id="main"></main>
+
+<nav class="bnav" id="bnav" aria-label="Navigation">
+  <button data-tab="con" aria-current="page"><span class="pill"><svg class="i"><use href="#i-plug"/></svg></span>Verbinden</button>
+  <button data-tab="files"><span class="pill"><svg class="i"><use href="#i-folder"/></svg></span>Dateien</button>
+  <button data-tab="pay"><span class="pill"><svg class="i"><use href="#i-send"/></svg></span>Payload</button>
+</nav>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+'use strict';
+/* ================= Grundlagen ================= */
+var REPO='__REPO__';
+function $(s,r){return (r||document).querySelector(s);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function ic(n){return '<svg class="i"><use href="#i-'+n+'"/></svg>';}
+function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+var set=Object.assign({host:'',port:1337,user:'',pass:'',pport:9021,theme:'auto',autoUpd:true,recent:[],favs:[],lastPath:{}},load('fp-set',{}));
+function saveSet(){save('fp-set',set);}
+var tT;function toast(m,ms){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(function(){t.classList.remove('on');},ms||3800);}
+function isNative(){try{return !!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());}catch(e){return false;}}
+function plug(name){
+  if(!isNative())return null;
+  try{return (Capacitor.Plugins&&Capacitor.Plugins[name])||Capacitor.registerPlugin(name);}catch(e){return null;}
+}
+async function fetchT(url,opt,ms){
+  var ctl=new AbortController(),t=setTimeout(function(){ctl.abort();},ms||15000);
+  try{return await fetch(url,Object.assign({signal:ctl.signal},opt||{}));}finally{clearTimeout(t);}
+}
+function errText(e){return String((e&&e.message)||e||'Unbekannter Fehler');}
+function mb(b){if(!b)return '0 KB';if(b<1048576)return Math.max(1,Math.round(b/1024))+' KB';if(b<1073741824)return (b/1048576).toFixed(1).replace('.',',')+' MB';return (b/1073741824).toFixed(2).replace('.',',')+' GB';}
+function dateDE(t){if(!t)return '';var d=new Date(t);return d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})+', '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});}
+function join(d,n){return (d.slice(-1)==='/'?d:d+'/')+n;}
+function parent(p){if(p==='/'||!p)return '/';var x=p.replace(/\/+$/,'');x=x.slice(0,x.lastIndexOf('/'));return x||'/';}
+function validIp(h){return /^(\d{1,3}\.){3}\d{1,3}$/.test(h)&&h.split('.').every(function(n){return +n<256;});}
+function applyTheme(){if(set.theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',set.theme);}
+applyTheme();
+
+var P=plug('PS5');
+var FTP_PORTS=[[1337,'etaHEN'],[2121,'ftpsrv']];
+var PAY_PORTS=[[9021,'elfldr'],[9027,'etaHEN'],[9020,'BIN-Loader']];
+var tab='con', conn=false, cwd='/', items=[], loading=false, listErr='', xfer=null, filter='', scanning=false, scanRes=null, probeRes=null, pays=[], connecting=false;
+
+function setStat(){var s=$('#stat');s.innerHTML=conn?'<i class="dot on"></i>Verbunden · '+esc(set.host):'<i class="dot"></i>Nicht verbunden';}
+
+/* ================= Ansichten ================= */
+function render(){
+  setStat();
+  var m=$('#main');
+  if(tab==='con')m.innerHTML=viewCon();
+  else if(tab==='files')m.innerHTML=viewFiles();
+  else m.innerHTML=viewPay();
+}
+function portChips(list,cur,act){
+  var known=list.some(function(p){return p[0]===cur;});
+  return '<div class="chips">'+list.map(function(p){return '<button class="chip" data-act="'+act+'" data-k="'+p[0]+'" aria-pressed="'+(cur===p[0])+'">'+p[0]+' · '+p[1]+'</button>';}).join('')+
+    '<button class="chip'+(known?' add':'')+'" data-act="'+act+'" data-k="custom" aria-pressed="'+(!known)+'">'+(known?'Anderer …':cur)+'</button></div>';
+}
+function viewCon(){
+  var h='<div class="view">';
+  h+='<div class="box"><h2 style="margin:0">PS5 verbinden</h2>'+
+    '<div><p class="lbl">IP-Adresse der PS5</p><input type="text" id="host" inputmode="decimal" placeholder="z. B. 192.168.178.45" value="'+esc(set.host)+'" autocomplete="off"></div>'+
+    '<div><p class="lbl">FTP-Port</p>'+portChips(FTP_PORTS,set.port,'fport')+'</div>'+
+    '<details><summary>Anmeldung (meist leer lassen) ▾</summary><div class="f2"><input type="text" id="user" placeholder="Benutzer" value="'+esc(set.user)+'" autocomplete="off"><input type="password" id="pass" placeholder="Passwort" value="'+esc(set.pass)+'"></div></details>'+
+    (conn?'<div class="row"><button class="btn pri" style="flex:1" data-act="tab-files">'+ic('folder')+'Dateien öffnen</button><button class="btn" data-act="disconnect">Trennen</button></div>'
+         :'<button class="btn pri wide" data-act="connect"'+(connecting?' disabled':'')+'>'+(connecting?'<span class="spin"></span> Verbinde …':ic('plug')+'Verbinden')+'</button>')+
+    '<button class="btn sm" data-act="probe" style="align-self:flex-start">'+ic('search')+'Ports prüfen</button>'+
+    (probeRes?'<div class="chips">'+probeRes.map(function(p){return '<span class="chip '+(p.open?'open':'shut')+'">'+p.port+' '+p.nm+(p.open?' ✓':' ✗')+'</span>';}).join('')+'</div>':'')+
+    '</div>';
+  if(set.recent.length){
+    h+='<div class="box"><p class="lbl" style="margin:0">Zuletzt verbunden</p><div class="chips">'+set.recent.map(function(r,i){return '<button class="chip" data-act="recent" data-i="'+i+'">'+esc(r.host)+':'+r.port+'</button>';}).join('')+'</div></div>';
+  }
+  h+='<div class="box"><div class="row" style="justify-content:space-between"><b>PS5 im WLAN suchen</b><button class="btn sm grn" data-act="scan"'+(scanning?' disabled':'')+'>'+(scanning?'<span class="spin"></span> Suche …':ic('wifi')+'Suchen')+'</button></div>';
+  if(scanRes){
+    if(!scanRes.found.length)h+='<small class="hint">Nichts gefunden (Handy: '+esc(scanRes.me)+'). Läuft etaHEN bzw. der FTP-Server auf der PS5?</small>';
+    scanRes.found.forEach(function(f,i){
+      h+='<div class="found"><div class="tx"><b>'+esc(f.host)+'</b><div class="chips">'+f.ports.map(function(p){return '<span class="chip open">'+p+' '+portName(p)+'</span>';}).join('')+'</div></div><button class="btn sm pri" data-act="takeScan" data-i="'+i+'">Nehmen</button></div>';
+    });
+  }else h+='<small class="hint">Sucht im gleichen WLAN nach Geräten mit offenem FTP- oder Payload-Port.</small>';
+  h+='</div>';
+  h+='<div class="box"><b>So klappt es</b><ol class="steps">'+
+    '<li>PS5 jailbreaken und <b>etaHEN</b> starten. Dessen FTP-Server läuft auf Port <b>1337</b>. Alternativ den Payload <b>ftpsrv</b> senden (Port <b>2121</b>).</li>'+
+    '<li>Handy und PS5 ins <b>gleiche WLAN</b> bzw. Netzwerk.</li>'+
+    '<li>IP der PS5 findest du unter <b>Einstellungen › Netzwerk › Verbindungsstatus</b>.</li>'+
+    '<li>Eintippen, Verbinden – fertig. Dateien landen im Handy unter <b>Download/Fox PS5</b>.</li></ol></div>';
+  return h+'</div>';
+}
+function portName(p){var a=FTP_PORTS.concat(PAY_PORTS).filter(function(x){return x[0]===p;})[0];return a?a[1]:'';}
+
+function crumbs(){
+  var parts=cwd.split('/').filter(Boolean),h='<div class="crumbs" id="crumbs"><button data-act="cd" data-p="/">/</button>',acc='';
+  parts.forEach(function(p){acc+='/'+p;h+='<span>›</span><button data-act="cd" data-p="'+esc(acc)+'">'+esc(p)+'</button>';});
+  return h+'</div>';
+}
+var QUICK=[['/','Start'],['/data','data'],['/mnt/usb0','USB 0'],['/mnt/usb1','USB 1'],['/mnt/ext0','Ext. SSD'],['/data/etaHEN','etaHEN']];
+function viewFiles(){
+  var h='<div class="view">';
+  if(!conn){
+    return h+'<div class="empty">'+'<svg viewBox="0 0 112 108"><use href="#fox"/></svg><b>Noch nicht verbunden</b><span>Verbinde dich zuerst mit dem FTP-Server deiner PS5.</span><button class="btn pri" data-act="tab-con">'+ic('plug')+'Zum Verbinden</button></div></div>';
+  }
+  var fav=set.favs.indexOf(cwd)>=0;
+  h+='<div class="chips scroll">'+QUICK.map(function(q){return '<button class="chip" data-act="cd" data-p="'+q[0]+'" aria-pressed="'+(cwd===q[0])+'">'+q[1]+'</button>';}).join('')+
+    set.favs.filter(function(f){return !QUICK.some(function(q){return q[0]===f;});}).map(function(f){return '<button class="chip" data-act="cd" data-p="'+esc(f)+'" aria-pressed="'+(cwd===f)+'">★ '+esc(f.split('/').pop()||'/')+'</button>';}).join('')+'</div>';
+  h+=crumbs();
+  h+='<div class="tools"><button class="ib" data-act="up" aria-label="Ordner hoch"'+(cwd==='/'?' disabled':'')+'>'+ic('up')+'</button>'+
+    '<button class="ib star'+(fav?' on':'')+'" data-act="fav" aria-label="Ordner merken">'+ic('star')+'</button>'+
+    '<span class="grow"></span>'+
+    '<button class="btn sm" data-act="mkdir">'+ic('newdir')+'Ordner</button>'+
+    '<button class="btn sm pri" data-act="upload">'+ic('upload')+'Hochladen</button>'+
+    '<button class="ib" data-act="refresh" aria-label="Aktualisieren">'+ic('refresh')+'</button></div>';
+  if(xfer)h+=xferBox();
+  if(items.length>12||filter)h+='<input type="text" id="filter" placeholder="In diesem Ordner filtern …" value="'+esc(filter)+'" autocomplete="off">';
+  if(loading)h+='<div class="empty"><span class="spin"></span>Lade Ordner …</div>';
+  else if(listErr)h+='<div class="empty"><b>Ordner nicht lesbar</b><small>'+esc(listErr)+'</small><button class="btn" data-act="refresh">Nochmal</button></div>';
+  else{
+    var f=filter.toLowerCase(),vis=items.map(function(x,i){x.i=i;return x;}).filter(function(x){return !f||x.name.toLowerCase().indexOf(f)>=0;});
+    if(!vis.length)h+='<div class="empty"><b>'+(f?'Nichts gefunden':'Ordner ist leer')+'</b></div>';
+    else{
+      var nd=items.filter(function(x){return x.dir;}).length;
+      h+='<small class="hint">'+nd+' Ordner · '+(items.length-nd)+' Dateien</small><div class="flist">'+vis.map(function(x){
+        var d=x.dir||x.link;
+        return '<div class="fr"><div class="fi'+(d?' d':'')+'">'+ic(x.link?'link':d?'folder':'file')+'</div>'+
+          '<button class="tx" data-act="'+(d?'open':'fmenu')+'" data-i="'+x.i+'"><b>'+esc(x.name)+'</b><small>'+(d?'Ordner':mb(x.size))+(x.time?' · '+dateDE(x.time):'')+'</small></button>'+
+          '<button class="ib" data-act="fmenu" data-i="'+x.i+'" aria-label="Aktionen">'+ic('dots')+'</button></div>';
+      }).join('')+'</div>';
+    }
+  }
+  return h+'</div>';
+}
+function xferBox(){
+  var p=xfer.total?Math.min(100,Math.round(xfer.done/xfer.total*100)):0,sec=(Date.now()-xfer.t0)/1000,sp=sec>0.5?xfer.done/sec:0;
+  return '<div class="xf" id="xf"><div class="top"><b id="xfN">'+(xfer.kind==='up'?'↑ ':'↓ ')+esc(xfer.name)+'</b><button class="btn sm" data-act="cancel">Abbrechen</button></div>'+
+    '<div class="prog"><i id="xfB" style="width:'+p+'%"></i></div><small id="xfT">'+xText(p,sp)+'</small></div>';
+}
+function xText(p,sp){
+  var t=mb(xfer.done)+(xfer.total?' von '+mb(xfer.total)+' · '+p+' %':'');
+  if(xfer.count>1)t+=' · Datei '+Math.min(xfer.index+1,xfer.count)+'/'+xfer.count;
+  if(sp)t+=' · '+mb(sp)+'/s';
+  return t;
+}
+function onProgress(e){
+  if(!xfer||!e)return;
+  xfer.done=e.done||0;if(e.total)xfer.total=e.total;xfer.index=e.index||0;xfer.count=e.count||1;if(e.name)xfer.cur=e.name;
+  var p=xfer.total?Math.min(100,Math.round(xfer.done/xfer.total*100)):0,sec=(Date.now()-xfer.t0)/1000,sp=sec>0.5?xfer.done/sec:0;
+  var b=$('#xfB'),t=$('#xfT');if(b)b.style.width=p+'%';if(t)t.textContent=xText(p,sp);
+}
+
+function viewPay(){
+  var h='<div class="view"><div class="box"><h2 style="margin:0">Payload senden</h2>'+
+    '<div><p class="lbl">IP-Adresse der PS5</p><input type="text" id="phost" inputmode="decimal" placeholder="z. B. 192.168.178.45" value="'+esc(set.host)+'" autocomplete="off"></div>'+
+    '<div><p class="lbl">Loader-Port</p>'+portChips(PAY_PORTS,set.pport,'pport')+'</div>'+
+    '<button class="btn pri wide" data-act="addpay">'+ic('plus')+'Payload hinzufügen (.elf / .bin)</button></div>';
+  if(!pays.length)h+='<div class="empty"><b>Noch keine Payloads</b><span>Füge eine .elf- oder .bin-Datei hinzu. Sie bleibt in Fox PS5 gespeichert, beim nächsten Mal reicht ein Tipp.</span></div>';
+  else{
+    h+='<p class="lbl" style="margin:4px 0 0">Gespeichert</p>';
+    pays.forEach(function(p,i){
+      var ext=(p.name.split('.').pop()||'').toUpperCase().slice(0,4);
+      h+='<div class="pl"><div class="fi">'+esc(ext||'BIN')+'</div><div class="tx"><b>'+esc(p.name)+'</b><small>'+mb(p.size)+(p.time?' · zuletzt '+dateDE(p.time):'')+'</small></div>'+
+        '<button class="btn sm pri" data-act="sendpay" data-i="'+i+'">'+(p.sending?'<span class="spin"></span>':ic('send'))+'Senden</button>'+
+        '<button class="ib" data-act="delpay" data-i="'+i+'" aria-label="Entfernen">'+ic('trash')+'</button></div>';
+    });
+  }
+  h+='<div class="box"><b>Gut zu wissen</b><small class="hint">Der Payload-Loader muss auf der PS5 schon laufen: <b>elfldr</b> hört auf Port 9021, der ELF-Loader von <b>etaHEN</b> je nach Version auf 9027 oder 9021. Fox PS5 schickt die Datei einfach an diesen Port, genau wie ein PC-Payload-Sender.</small></div>';
+  return h+'</div>';
+}
+
+function go(t){tab=t;save('fp-tab',t);Array.prototype.forEach.call(document.querySelectorAll('.bnav button'),function(b){if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});render();$('#main').scrollTop=0;if(t==='pay')loadPays();}
+document.getElementById('bnav').addEventListener('click',function(e){var b=e.target.closest('button[data-tab]');if(b)go(b.dataset.tab);});
+
+/* ================= FTP ================= */
+function readCon(){
+  var h=$('#host');if(h)set.host=h.value.trim();
+  var u=$('#user');if(u)set.user=u.value.trim();
+  var p=$('#pass');if(p)set.pass=p.value;
+  saveSet();
+}
+function needP(){if(!P){toast('Das geht nur in der Android-App.');return false;}return true;}
+async function connect(){
+  readCon();
+  if(!validIp(set.host)){toast('Bitte eine gültige IP eingeben, z. B. 192.168.178.45');var h=$('#host');if(h)h.focus();return;}
+  if(!needP())return;
+  connecting=true;render();
+  try{
+    var r=await P.connect({host:set.host,port:set.port,user:set.user,pass:set.pass});
+    conn=true;
+    set.recent=[{host:set.host,port:set.port}].concat(set.recent.filter(function(x){return !(x.host===set.host&&x.port===set.port);})).slice(0,5);
+    saveSet();
+    toast('Verbunden mit '+set.host+(r&&r.system?' ('+r.system+')':''));
+    cwd=set.lastPath[set.host]||'/';connecting=false;go('files');openDir(cwd,true);
+  }catch(e){conn=false;connecting=false;render();showErr('Verbindung fehlgeschlagen',e);}
+}
+function showErr(t,e){
+  openSheet('<h3>'+esc(t)+'</h3><div class="srow"><small style="color:var(--fg)">'+esc(errText(e))+'</small></div>'+
+    '<div class="srow"><b>Prüfe kurz</b><small>• PS5 ist an und gejailbreakt, etaHEN bzw. ftpsrv läuft<br>• Handy im gleichen WLAN (nicht mobile Daten)<br>• IP und Port stimmen (etaHEN 1337, ftpsrv 2121)<br>• Mit „Ports prüfen“ siehst du, welcher Port offen ist</small></div>'+
+    '<button class="btn wide" data-act="close">OK</button>');
+}
+function sortItems(a){return a.sort(function(x,y){var dx=x.dir||x.link?0:1,dy=y.dir||y.link?0:1;return dx-dy||x.name.localeCompare(y.name,'de',{numeric:true,sensitivity:'base'});});}
+async function openDir(path,first){
+  if(!P)return;
+  if(xfer){toast('Warte, bis die Übertragung fertig ist.');return;}
+  loading=true;listErr='';if(path!==cwd)filter='';cwd=path;if(tab==='files')render();
+  try{
+    var r=await P.list({path:path});
+    items=sortItems(r.items||[]);
+    set.lastPath[set.host]=path;saveSet();
+  }catch(e){
+    items=[];listErr=errText(e);
+    if(first&&path!=='/'){loading=false;return openDir('/',false);}
+    if(/Nicht verbunden|Keine Verbindung|antwortet nicht/i.test(listErr)){conn=false;}
+  }
+  loading=false;if(tab==='files')render();
+  var c=$('#crumbs');if(c)c.scrollLeft=c.scrollWidth;
+}
+function fmenu(i){
+  var x=items[i];if(!x)return;var d=x.dir||x.link,path=join(cwd,x.name);
+  openSheet('<h3>'+esc(x.name)+'</h3><div class="srow"><small>'+esc(path)+'</small><small>'+(d?'Ordner':mb(x.size))+(x.time?' · '+dateDE(x.time):'')+'</small></div>'+
+    (d?'<button class="btn wide" data-act="open" data-i="'+i+'">'+ic('folder')+'Öffnen</button>':'')+
+    '<button class="btn pri wide" data-act="dl" data-i="'+i+'">'+ic('down')+(d?'Ganzen Ordner aufs Handy laden':'Aufs Handy laden')+'</button>'+
+    '<button class="btn wide" data-act="ren" data-i="'+i+'">'+ic('edit')+'Umbenennen</button>'+
+    '<button class="btn wide" data-act="del" data-i="'+i+'" style="color:var(--bad)">'+ic('trash')+'Löschen</button>');
+}
+async function download(i){
+  var x=items[i];if(!x||!needP())return;closeSheet();
+  if(xfer){toast('Es läuft schon eine Übertragung.');return;}
+  var d=!!(x.dir||x.link);
+  xfer={kind:'down',name:x.name,total:d?0:x.size,done:0,t0:Date.now(),index:0,count:1};render();
+  try{
+    var r=await P.download({path:join(cwd,x.name),dir:d,size:x.size||0,id:'dl'});
+    xfer=null;render();
+    toast((r.count>1?r.count+' Dateien ('+mb(r.bytes)+')':x.name)+' gespeichert in '+r.where,5000);
+  }catch(e){var m=errText(e);xfer=null;render();if(/Abgebrochen/.test(m))toast('Abgebrochen.');else showErr('Herunterladen fehlgeschlagen',e);}
+}
+async function upload(){
+  if(!needP())return;
+  if(xfer){toast('Es läuft schon eine Übertragung.');return;}
+  var r;try{r=await P.pickFiles({multiple:true});}catch(e){toast(errText(e));return;}
+  var files=(r&&r.files)||[];if(!files.length)return;
+  var total=files.reduce(function(s,f){return s+(f.size||0);},0);
+  xfer={kind:'up',name:files.length>1?files.length+' Dateien':files[0].name,total:total,done:0,t0:Date.now(),index:0,count:files.length};render();
+  try{
+    await P.upload({dir:cwd,files:files,id:'up'});
+    xfer=null;toast(files.length+(files.length>1?' Dateien':' Datei')+' auf die PS5 geladen.');openDir(cwd);
+  }catch(e){var m=errText(e);xfer=null;render();if(/Abgebrochen/.test(m)){toast('Abgebrochen.');openDir(cwd);}else showErr('Hochladen fehlgeschlagen',e);}
+}
+function askName(title,val,act,i){
+  openSheet('<h3>'+esc(title)+'</h3><input type="text" id="nm" value="'+esc(val)+'" autocomplete="off"><button class="btn pri wide" data-act="'+act+'" data-i="'+(i==null?-1:i)+'">OK</button><button class="btn wide" data-act="close">Abbrechen</button>');
+  setTimeout(function(){var n=$('#nm');if(n){n.focus();var dot=val.lastIndexOf('.');n.setSelectionRange(0,dot>0?dot:val.length);}},250);
+}
+function badName(n){return !n||/[\/\\]/.test(n)||n==='.'||n==='..';}
+async function doMkdir(){
+  var n=($('#nm')||{}).value;n=(n||'').trim();if(badName(n)){toast('Ungültiger Name.');return;}
+  closeSheet();try{await P.mkdir({path:join(cwd,n)});toast('Ordner „'+n+'“ angelegt.');openDir(cwd);}catch(e){showErr('Ordner anlegen fehlgeschlagen',e);}
+}
+async function doRename(i){
+  var x=items[i];var n=($('#nm')||{}).value;n=(n||'').trim();if(!x)return;if(badName(n)){toast('Ungültiger Name.');return;}
+  closeSheet();if(n===x.name)return;
+  try{await P.rename({from:join(cwd,x.name),to:join(cwd,n)});toast('Umbenannt.');openDir(cwd);}catch(e){showErr('Umbenennen fehlgeschlagen',e);}
+}
+function askDel(i){
+  var x=items[i];if(!x)return;var d=x.dir;
+  openSheet('<h3>Wirklich löschen?</h3><div class="srow"><b>'+esc(x.name)+'</b><small>'+(d?'Der Ordner wird mit allem Inhalt auf der PS5 gelöscht. Das lässt sich nicht rückgängig machen.':'Die Datei wird auf der PS5 gelöscht. Das lässt sich nicht rückgängig machen.')+'</small></div>'+
+    '<button class="btn wide" data-act="delgo" data-i="'+i+'" style="background:var(--bad);color:#fff">'+ic('trash')+'Löschen</button><button class="btn wide" data-act="close">Abbrechen</button>');
+}
+async function doDel(i){
+  var x=items[i];if(!x)return;
+  openSheet('<h3>Lösche …</h3><div class="srow"><b><span class="spin"></span> '+esc(x.name)+'</b><small>Bei großen Ordnern dauert das etwas.</small></div>');
+  try{await P.remove({path:join(cwd,x.name),dir:!!x.dir});closeSheet();toast('Gelöscht.');openDir(cwd);}catch(e){closeSheet();showErr('Löschen fehlgeschlagen',e);openDir(cwd);}
+}
+function askPort(kind){
+  openSheet('<h3>Eigener Port</h3><input type="text" id="portIn" inputmode="numeric" value="'+(kind==='f'?set.port:set.pport)+'"><button class="btn pri wide" data-act="portok" data-k="'+kind+'">OK</button>');
+  setTimeout(function(){var n=$('#portIn');if(n){n.focus();n.select();}},250);
+}
+async function scan(){
+  if(!needP())return;readCon();scanning=true;scanRes=null;render();
+  try{scanRes=await P.scan({ports:[1337,2121,9021,9027,9020]});scanRes.found=(scanRes.found||[]).sort(function(a,b){return +a.host.split('.')[3]-+b.host.split('.')[3];});}
+  catch(e){toast('Suche fehlgeschlagen: '+errText(e));}
+  scanning=false;render();
+}
+async function probe(){
+  readCon();if(!validIp(set.host)){toast('Bitte zuerst die IP eingeben.');return;}if(!needP())return;
+  var all=FTP_PORTS.concat(PAY_PORTS);if(!all.some(function(p){return p[0]===set.port;}))all.push([set.port,'FTP']);
+  toast('Prüfe Ports …',2000);
+  try{var r=await P.probe({host:set.host,ports:all.map(function(p){return p[0];})}),open=r.open||[];
+    probeRes=all.map(function(p){return {port:p[0],nm:p[1],open:open.indexOf(p[0])>=0};});render();
+    if(!open.length)toast('Kein Port offen. Ist die PS5 an und etaHEN gestartet?',5000);
+  }catch(e){toast(errText(e));}
+}
+
+/* ================= Payloads ================= */
+async function loadPays(){if(!P)return;try{var r=await P.listPayloads();pays=r.files||[];}catch(e){}if(tab==='pay')render();}
+async function addPay(){
+  if(!needP())return;
+  try{var r=await P.pickPayload();var f=(r&&r.files)||[];if(f.length)toast(f.length>1?f.length+' Payloads hinzugefügt.':'„'+f[0].name+'“ hinzugefügt.');}catch(e){toast(errText(e));}
+  loadPays();
+}
+async function sendPay(i){
+  var p=pays[i];if(!p||!needP())return;
+  var h=$('#phost');if(h){set.host=h.value.trim();saveSet();}
+  if(!validIp(set.host)){toast('Bitte eine gültige IP eingeben.');return;}
+  if(p.sending)return;p.sending=true;render();
+  try{var r=await P.sendPayload({host:set.host,port:set.pport,name:p.name});toast('„'+p.name+'“ gesendet ('+mb(r.bytes)+') an '+set.host+':'+set.pport,5000);}
+  catch(e){showErr('Senden fehlgeschlagen',e);}
+  p.sending=false;loadPays();
+}
+
+/* ================= Einstellungen ================= */
+var appVer=null, upd=null, UPL=false;
+function openSheet(html){var s=$('#sheet');s.innerHTML='<div class="grip"></div>'+html;s.classList.add('open');$('#scrim').classList.add('open');s.scrollTop=0;}
+function closeSheet(){$('#sheet').classList.remove('open');$('#scrim').classList.remove('open');}
+$('#scrim').addEventListener('click',closeSheet);
+async function loadVer(){var U=plug('Updater');if(!U||appVer)return;try{var i=await U.info();appVer={code:Number(i.versionCode),name:String(i.versionName||'')};}catch(e){}}
+async function settingsSheet(){
+  await loadVer();
+  function t(k,n){return '<button class="chip" data-act="theme" data-k="'+k+'" aria-pressed="'+(set.theme===k)+'">'+n+'</button>';}
+  openSheet('<h3>Einstellungen</h3>'+
+    '<div class="srow"><b>Aussehen</b><div class="chips">'+t('auto','Wie Handy')+t('light','Hell')+t('dark','Dunkel')+'</div></div>'+
+    (isNative()?'<button class="srow" style="border:0;text-align:left" data-act="upd"><b>App-Update</b><small>'+(appVer?'Version '+appVer.code+' · ':'')+'Tippen zum Prüfen'+(upd?' · Neu: '+upd.ver:'')+'</small></button>'+
+    '<div class="srow line"><div><b>Updates automatisch suchen</b><br><small>Die Installation bestätigst du selbst</small></div><input type="checkbox" class="sw" id="autoUpd"'+(set.autoUpd?' checked':'')+' aria-label="Updates automatisch suchen"></div>':'')+
+    '<div class="srow line"><div><b>Verlauf leeren</b><br><small>Zuletzt verbunden und gemerkte Ordner</small></div><button class="btn sm" data-act="clearHist">Leeren</button></div>'+
+    '<div class="srow"><b>So funktioniert es</b><small>Fox PS5 verbindet sich per FTP mit dem Server, den etaHEN oder ftpsrv auf deiner gejailbreakten PS5 startet. Heruntergeladene Dateien landen unter Download/Fox PS5. Payloads werden per Netzwerk an den Loader-Port geschickt.</small></div>'+
+    '<div class="srow"><b>Vorsicht</b><small>Auf der PS5 kannst du Systemdateien löschen. Lösche nur, was du selbst angelegt hast. Nutze das nur mit deiner eigenen Konsole.</small></div>'+
+    '<p class="hint" style="text-align:center">Fox PS5 · Design by <b style="color:var(--accent)">Mr.Fox</b></p>');
+  var a=$('#autoUpd');if(a)a.addEventListener('change',function(e){set.autoUpd=e.target.checked;saveSet();});
+}
+
+/* ================= App-Update über GitHub ================= */
+async function checkUpdate(manual){
+  var U=plug('Updater');if(!U)return;
+  await loadVer();
+  if(REPO.indexOf('__')===0){if(manual)toast('Diese Version kennt ihr GitHub-Repository nicht.');return;}
+  if(manual)toast('Suche nach Updates …');
+  try{
+    var r=await fetchT('https://api.github.com/repos/'+REPO+'/releases/latest',{headers:{'Accept':'application/vnd.github+json'}},12000);
+    if(!r.ok)throw new Error('GitHub '+r.status);
+    var j=await r.json(),m=String(j.tag_name||'').match(/(\d+)\s*$/),ver=m?parseInt(m[1],10):0;
+    var asset=(j.assets||[]).filter(function(a){return /\.apk$/i.test(a.name);})[0];
+    if(!asset)throw new Error('keine APK im Release');
+    if(appVer&&ver>appVer.code){
+      upd={ver:ver,url:asset.browser_download_url,size:asset.size,done:false,notes:String(j.body||'').split(/\r?\n/).map(function(l){return l.replace(/^[\s*•-]+/,'').trim();}).filter(function(l){return l&&!/^(co-authored-by|claude-session)/i.test(l)&&!/^https?:/.test(l);})};
+      updateSheet();
+    }else if(manual)toast('Du hast die neueste Version ('+(appVer?appVer.code:'?')+').');
+  }catch(e){if(manual)toast('Update-Prüfung fehlgeschlagen: '+errText(e).slice(0,100));}
+}
+function updateSheet(){
+  var s=upd.size?' · '+mb(upd.size):'';
+  openSheet('<h3>Neues Update bereit</h3><div class="srow"><b>Version '+upd.ver+'</b><small>Installiert: '+(appVer?appVer.code:'?')+s+'</small></div>'+
+    '<div class="srow"><b>Was ist neu</b>'+(upd.notes.length?'<ul style="margin:0;padding-left:20px">'+upd.notes.slice(0,12).map(function(l){return '<li>'+esc(l)+'</li>';}).join('')+'</ul>':'<small>Kleine Verbesserungen und Fehlerbehebungen</small>')+'</div>'+
+    '<button class="btn pri wide" data-act="updgo">Jetzt aktualisieren</button><button class="btn wide" data-act="close">Später</button>');
+}
+async function doUpdate(){
+  var U=plug('Updater');if(!U||!upd)return;
+  if(!UPL){UPL=true;
+    try{U.addListener('progress',function(e){var a=$('#updP'),b=$('#updB'),p=(e&&e.percent)||0;if(a)a.textContent='Lade … '+p+' %';if(b)b.style.width=p+'%';});}catch(x){}
+    try{U.addListener('installResult',function(e){var st=e&&e.status,m=String((e&&e.message)||'');if(st===0)return;if(st===3){toast('Installation abgebrochen.');return;}
+      var t=(st===7||st===5||/INCOMPATIBLE|signature|CONFLICT/i.test(m))?'Die Signatur passt nicht zur installierten App. Deinstalliere Fox PS5 einmal und installiere die neueste Version von GitHub von Hand.':st===6?'Auf dem Handy ist zu wenig Speicher frei.':'Android hat die Installation abgelehnt.';
+      openSheet('<h3>Installation fehlgeschlagen</h3><div class="srow"><small style="color:var(--fg)">'+esc(t)+'</small><small>Technisch: '+esc(m.slice(0,160)||('Code '+st))+'</small></div><button class="btn wide" data-act="close">OK</button>');});}catch(x){}
+  }
+  try{
+    if(!upd.done){
+      openSheet('<h3>Update wird geladen</h3><div class="srow"><b id="updP">Lade … 0 %</b><div class="prog"><i id="updB" style="width:0"></i></div></div>');
+      await U.download({url:upd.url});upd.done=true;
+    }
+    closeSheet();await U.install();
+  }catch(e){var m=errText(e);closeSheet();
+    if(/permission/i.test(m))toast('Erlaube Fox PS5 in den Einstellungen „Apps installieren“ und tippe danach nochmal auf App-Update.',6000);
+    else toast('Update fehlgeschlagen: '+m.slice(0,200),6000);}
+}
+
+/* ================= Eingaben ================= */
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter')return;var id=e.target.id||'';
+  if(id==='host'||id==='user'||id==='pass'){e.preventDefault();e.target.blur();connect();}
+  else if(id==='nm'){e.preventDefault();var b=$('#sheet [data-act="mkdirok"],#sheet [data-act="renok"]');if(b)b.click();}
+  else if(id==='portIn'){e.preventDefault();var c=$('#sheet [data-act="portok"]');if(c)c.click();}
+});
+document.addEventListener('input',function(e){
+  if(e.target.id==='filter'){filter=e.target.value;var pos=e.target.selectionStart;render();var f=$('#filter');if(f){f.focus();f.setSelectionRange(pos,pos);}}
+  if(e.target.id==='host'||e.target.id==='phost'){set.host=e.target.value.trim();saveSet();}
+});
+document.addEventListener('click',async function(e){
+  var b=e.target.closest('[data-act]');if(!b)return;
+  var a=b.dataset.act, i=b.dataset.i!=null?+b.dataset.i:-1;
+  switch(a){
+    case 'settings':settingsSheet();break;
+    case 'close':closeSheet();break;
+    case 'tab-files':go('files');if(conn&&!items.length&&!loading)openDir(cwd);break;
+    case 'tab-con':go('con');break;
+    case 'connect':connect();break;
+    case 'disconnect':if(xfer){toast('Warte, bis die Übertragung fertig ist.');break;}try{if(P)await P.disconnect();}catch(x){}conn=false;items=[];render();toast('Getrennt.');break;
+    case 'fport':readCon();if(b.dataset.k==='custom')askPort('f');else{set.port=+b.dataset.k;saveSet();render();}break;
+    case 'pport':{var ph=$('#phost');if(ph){set.host=ph.value.trim();}if(b.dataset.k==='custom')askPort('p');else{set.pport=+b.dataset.k;saveSet();render();}break;}
+    case 'portok':{var v=parseInt(($('#portIn')||{}).value,10);if(!(v>0&&v<65536)){toast('Port zwischen 1 und 65535.');break;}if(b.dataset.k==='f')set.port=v;else set.pport=v;saveSet();closeSheet();render();break;}
+    case 'recent':{var r=set.recent[i];if(r){set.host=r.host;set.port=r.port;saveSet();render();connect();}break;}
+    case 'scan':scan();break;
+    case 'probe':probe();break;
+    case 'takeScan':{var f=scanRes&&scanRes.found[i];if(!f)break;set.host=f.host;if(f.ports.indexOf(1337)>=0)set.port=1337;else if(f.ports.indexOf(2121)>=0)set.port=2121;
+      var pp=f.ports.filter(function(p){return p>=9000;});if(pp.length)set.pport=pp[0];saveSet();render();toast('Übernommen: '+f.host);break;}
+    case 'cd':openDir(b.dataset.p);break;
+    case 'up':openDir(parent(cwd));break;
+    case 'refresh':openDir(cwd);break;
+    case 'fav':{var k=set.favs.indexOf(cwd);if(k>=0){set.favs.splice(k,1);toast('Nicht mehr gemerkt.');}else{set.favs.push(cwd);toast('Ordner gemerkt.');}saveSet();render();break;}
+    case 'open':{var x=items[i];if(x){closeSheet();openDir(join(cwd,x.name));}break;}
+    case 'fmenu':fmenu(i);break;
+    case 'dl':download(i);break;
+    case 'upload':upload();break;
+    case 'mkdir':askName('Neuer Ordner','Neuer Ordner','mkdirok');break;
+    case 'mkdirok':doMkdir();break;
+    case 'ren':{var y=items[i];if(y)askName('Umbenennen',y.name,'renok',i);break;}
+    case 'renok':doRename(i);break;
+    case 'del':askDel(i);break;
+    case 'delgo':doDel(i);break;
+    case 'cancel':try{if(P)await P.cancel();}catch(x){}toast('Breche ab …');break;
+    case 'addpay':addPay();break;
+    case 'sendpay':sendPay(i);break;
+    case 'delpay':{var p=pays[i];if(!p)break;try{await P.deletePayload({name:p.name});}catch(x){}toast('Entfernt.');loadPays();break;}
+    case 'theme':set.theme=b.dataset.k;saveSet();applyTheme();settingsSheet();break;
+    case 'clearHist':set.recent=[];set.favs=[];set.lastPath={};saveSet();toast('Verlauf geleert.');closeSheet();render();break;
+    case 'upd':checkUpdate(true);break;
+    case 'updgo':doUpdate();break;
+  }
+});
+
+/* ================= Start ================= */
+if(P){try{P.addListener('progress',onProgress);}catch(x){}}
+(function(){var t0=load('fp-tab','con');if(t0==='pay')tab='pay';})();
+go(tab);
+setTimeout(function(){$('#splash').classList.add('hide');},900);
+if(isNative()&&set.autoUpd){
+  var lastU=0;try{lastU=Number(localStorage.getItem('fp-upd-t')||0);}catch(e){}
+  if(Date.now()-lastU>6*3600e3){try{localStorage.setItem('fp-upd-t',String(Date.now()));}catch(e){}setTimeout(function(){checkUpdate(false);},3000);}
+}
+</script>
+</body>
+</html>
