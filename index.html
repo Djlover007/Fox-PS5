@@ -84,7 +84,7 @@ textarea{min-height:84px;resize:none;font-size:18px;line-height:1.4}
 .empty svg{width:64px;height:64px}
 
 /* Navigation unten */
-.bnav{flex:none;display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+.bnav{flex:none;display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
 .bnav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;font-size:12px;font-weight:600;color:var(--muted)}
 .bnav button .pill{width:56px;height:30px;border-radius:15px;display:grid;place-items:center}
 .bnav button[aria-current="page"]{color:var(--fg)}
@@ -165,6 +165,28 @@ details[open] summary{margin-bottom:10px}
 .found .tx{flex:1;min-width:0}
 .found .chips{gap:4px;margin-top:4px}
 .found .chip{padding:3px 9px;font-size:12px}
+.selbar{position:sticky;top:-6px;z-index:5;display:flex;align-items:center;gap:6px;background:var(--accent);color:var(--accent-ink);border-radius:16px;padding:6px 6px 6px 14px;box-shadow:0 6px 18px var(--shadow)}
+.selbar b{flex:1;white-space:nowrap;font-size:14px}
+.selbar .btn.sm{padding:7px 10px}
+.selbar .btn{background:rgba(255,255,255,.22);color:inherit}
+.selbar .ib{color:inherit}
+.ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center}
+.ck.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.ck svg.i{width:16px;height:16px;stroke-width:3}
+.fr.sel{background:var(--accent-soft)}
+.cons{display:flex;align-items:center;gap:10px;background:var(--surface2);border-radius:14px;padding:10px 6px 10px 12px}
+.cons .tx{flex:1;min-width:0}
+.cons .tx b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cons .tx small{color:var(--muted)}
+.retry{color:var(--bad);font-weight:700}
+.edit{width:100%;min-height:52vh;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;resize:none;border:0;border-radius:12px;background:var(--surface);color:var(--fg);padding:12px}
+.pview{max-width:100%;border-radius:14px;background:var(--surface2);align-self:center}
+.num{position:absolute;margin:-30px 0 0 30px;min-width:22px;height:22px;border-radius:11px;background:var(--accent);color:var(--accent-ink);font:800 12px/22px var(--font-body);text-align:center;padding:0 5px;box-shadow:0 0 0 2px var(--bg)}
+.pl.inchain{box-shadow:0 0 0 2px var(--accent)}
+.logbox{background:#0a0a0c;color:#d7d7de;border-radius:16px;padding:10px 12px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;height:58vh;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0}
+.logbox .e{color:#ff7a6e}
+.logbox .w{color:#f3c04f}
+.logbox mark{background:#ff7a1a;color:#000}
 </style>
 </head>
 <body>
@@ -193,6 +215,16 @@ details[open] summary{margin-bottom:10px}
     <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></symbol>
+    <symbol id="i-select" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+    <symbol id="i-backup" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3H4z"/><path d="M5 10v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8M10 14h4"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8M7 21v-7h10v7"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
   </defs>
 </svg>
 
@@ -210,6 +242,7 @@ details[open] summary{margin-bottom:10px}
   <button data-tab="con" aria-current="page"><span class="pill"><svg class="i"><use href="#i-plug"/></svg></span>Verbinden</button>
   <button data-tab="files"><span class="pill"><svg class="i"><use href="#i-folder"/></svg></span>Dateien</button>
   <button data-tab="pay"><span class="pill"><svg class="i"><use href="#i-send"/></svg></span>Payload</button>
+  <button data-tab="log"><span class="pill"><svg class="i"><use href="#i-log"/></svg></span>Log</button>
 </nav>
 
 <div class="scrim" id="scrim"></div>
@@ -225,7 +258,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function ic(n){return '<svg class="i"><use href="#i-'+n+'"/></svg>';}
 function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
-var set=Object.assign({host:'',port:1337,user:'',pass:'',pport:9021,theme:'auto',autoUpd:true,recent:[],favs:[],lastPath:{}},load('fp-set',{}));
+var set=Object.assign({host:'',port:1337,user:'',pass:'',pport:9021,kport:9081,theme:'auto',autoUpd:true,recent:[],favs:[],lastPath:{},consoles:[],sort:{k:'name',d:false},chain:[],chainPause:5,askedN:false},load('fp-set',{}));
 function saveSet(){save('fp-set',set);}
 var tT;function toast(m,ms){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(function(){t.classList.remove('on');},ms||3800);}
 function isNative(){try{return !!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());}catch(e){return false;}}
@@ -240,18 +273,28 @@ async function fetchT(url,opt,ms){
 function errText(e){return String((e&&e.message)||e||'Unbekannter Fehler');}
 function mb(b){if(!b)return '0 KB';if(b<1048576)return Math.max(1,Math.round(b/1024))+' KB';if(b<1073741824)return (b/1048576).toFixed(1).replace('.',',')+' MB';return (b/1073741824).toFixed(2).replace('.',',')+' GB';}
 function dateDE(t){if(!t)return '';var d=new Date(t);return d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})+', '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});}
+function stamp(){var d=new Date();function z(n){return (n<10?'0':'')+n;}return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes());}
 function join(d,n){return (d.slice(-1)==='/'?d:d+'/')+n;}
 function parent(p){if(p==='/'||!p)return '/';var x=p.replace(/\/+$/,'');x=x.slice(0,x.lastIndexOf('/'));return x||'/';}
 function validIp(h){return /^(\d{1,3}\.){3}\d{1,3}$/.test(h)&&h.split('.').every(function(n){return +n<256;});}
 function applyTheme(){if(set.theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',set.theme);}
+function b64ToBytes(b){var s=atob(b),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a;}
+function bytesToB64(a){var s='',k=0x8000;for(var i=0;i<a.length;i+=k)s+=String.fromCharCode.apply(null,a.subarray(i,i+k));return btoa(s);}
+function textToB64(t){return bytesToB64(new TextEncoder().encode(t));}
+function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}
 applyTheme();
 
 var P=plug('PS5');
 var FTP_PORTS=[[1337,'etaHEN'],[2121,'ftpsrv']];
 var PAY_PORTS=[[9021,'elfldr'],[9027,'etaHEN'],[9020,'BIN-Loader']];
+var TEXT_EXT=/\.(txt|ini|cfg|conf|json|xml|log|md|lua|js|sh|yml|yaml|csv|sfo\.json|toml|html?)$/i;
+var IMG_EXT=/\.(png|jpe?g|gif|webp|bmp)$/i;
 var tab='con', conn=false, cwd='/', items=[], loading=false, listErr='', xfer=null, filter='', scanning=false, scanRes=null, probeRes=null, pays=[], connecting=false;
+var selMode=false, sel={}, chainMode=false, chainRun=null;
+var klog={on:false,lines:[],filter:'',auto:true,starting:false};
 
-function setStat(){var s=$('#stat');s.innerHTML=conn?'<i class="dot on"></i>Verbunden · '+esc(set.host):'<i class="dot"></i>Nicht verbunden';}
+function setStat(){var s=$('#stat');s.innerHTML=conn?'<i class="dot on"></i>Verbunden · '+esc(consoleName(set.host,set.port)||set.host):'<i class="dot"></i>Nicht verbunden';}
+function consoleName(h,p){var c=set.consoles.filter(function(x){return x.host===h&&(!p||x.port===p);})[0];return c?c.name:'';}
 
 /* ================= Ansichten ================= */
 function render(){
@@ -259,7 +302,8 @@ function render(){
   var m=$('#main');
   if(tab==='con')m.innerHTML=viewCon();
   else if(tab==='files')m.innerHTML=viewFiles();
-  else m.innerHTML=viewPay();
+  else if(tab==='pay')m.innerHTML=viewPay();
+  else{m.innerHTML=viewLog();drawLog(true);}
 }
 function portChips(list,cur,act){
   var known=list.some(function(p){return p[0]===cur;});
@@ -268,25 +312,34 @@ function portChips(list,cur,act){
 }
 function viewCon(){
   var h='<div class="view">';
+  if(set.consoles.length){
+    h+='<div class="box"><p class="lbl" style="margin:0">Meine Konsolen</p>'+set.consoles.map(function(c,i){
+      var on=conn&&c.host===set.host&&c.port===set.port;
+      return '<div class="cons"><div class="tx"><b>'+(on?'<i class="dot on"></i>':'')+esc(c.name)+'</b><small>'+esc(c.host)+' · FTP '+c.port+' · Payload '+c.pport+'</small></div>'+
+        (on?'<button class="btn sm" data-act="tab-files">Dateien</button>':'<button class="btn sm pri" data-act="useCon" data-i="'+i+'">Verbinden</button>')+
+        '<button class="ib" data-act="conMenu" data-i="'+i+'" aria-label="Bearbeiten">'+ic('dots')+'</button></div>';
+    }).join('')+'</div>';
+  }
   h+='<div class="box"><h2 style="margin:0">PS5 verbinden</h2>'+
     '<div><p class="lbl">IP-Adresse der PS5</p><input type="text" id="host" inputmode="decimal" placeholder="z. B. 192.168.178.45" value="'+esc(set.host)+'" autocomplete="off"></div>'+
     '<div><p class="lbl">FTP-Port</p>'+portChips(FTP_PORTS,set.port,'fport')+'</div>'+
     '<details><summary>Anmeldung (meist leer lassen) ▾</summary><div class="f2"><input type="text" id="user" placeholder="Benutzer" value="'+esc(set.user)+'" autocomplete="off"><input type="password" id="pass" placeholder="Passwort" value="'+esc(set.pass)+'"></div></details>'+
     (conn?'<div class="row"><button class="btn pri" style="flex:1" data-act="tab-files">'+ic('folder')+'Dateien öffnen</button><button class="btn" data-act="disconnect">Trennen</button></div>'
          :'<button class="btn pri wide" data-act="connect"'+(connecting?' disabled':'')+'>'+(connecting?'<span class="spin"></span> Verbinde …':ic('plug')+'Verbinden')+'</button>')+
-    '<button class="btn sm" data-act="probe" style="align-self:flex-start">'+ic('search')+'Ports prüfen</button>'+
+    '<div class="row"><button class="btn sm" data-act="probe">'+ic('search')+'Ports prüfen</button><button class="btn sm" data-act="saveCon">'+ic('save')+'Als Konsole speichern</button></div>'+
     (probeRes?'<div class="chips">'+probeRes.map(function(p){return '<span class="chip '+(p.open?'open':'shut')+'">'+p.port+' '+p.nm+(p.open?' ✓':' ✗')+'</span>';}).join('')+'</div>':'')+
     '</div>';
-  if(set.recent.length){
-    h+='<div class="box"><p class="lbl" style="margin:0">Zuletzt verbunden</p><div class="chips">'+set.recent.map(function(r,i){return '<button class="chip" data-act="recent" data-i="'+i+'">'+esc(r.host)+':'+r.port+'</button>';}).join('')+'</div></div>';
+  var rec=set.recent.filter(function(r){return !consoleName(r.host,r.port);});
+  if(rec.length){
+    h+='<div class="box"><p class="lbl" style="margin:0">Zuletzt verbunden</p><div class="chips">'+rec.map(function(r){return '<button class="chip" data-act="recent" data-h="'+esc(r.host)+'" data-k="'+r.port+'">'+esc(r.host)+':'+r.port+'</button>';}).join('')+'</div></div>';
   }
   h+='<div class="box"><div class="row" style="justify-content:space-between"><b>PS5 im WLAN suchen</b><button class="btn sm grn" data-act="scan"'+(scanning?' disabled':'')+'>'+(scanning?'<span class="spin"></span> Suche …':ic('wifi')+'Suchen')+'</button></div>';
   if(scanRes){
     if(!scanRes.found.length)h+='<small class="hint">Nichts gefunden (Handy: '+esc(scanRes.me)+'). Läuft etaHEN bzw. der FTP-Server auf der PS5?</small>';
     scanRes.found.forEach(function(f,i){
-      h+='<div class="found"><div class="tx"><b>'+esc(f.host)+'</b><div class="chips">'+f.ports.map(function(p){return '<span class="chip open">'+p+' '+portName(p)+'</span>';}).join('')+'</div></div><button class="btn sm pri" data-act="takeScan" data-i="'+i+'">Nehmen</button></div>';
+      h+='<div class="found"><div class="tx"><b>'+esc(consoleName(f.host)||f.host)+'</b><div class="chips">'+f.ports.map(function(p){return '<span class="chip open">'+p+' '+portName(p)+'</span>';}).join('')+'</div></div><button class="btn sm pri" data-act="takeScan" data-i="'+i+'">Nehmen</button></div>';
     });
-  }else h+='<small class="hint">Sucht im gleichen WLAN nach Geräten mit offenem FTP- oder Payload-Port.</small>';
+  }else h+='<small class="hint">Sucht im gleichen WLAN nach Geräten mit offenem FTP-, Payload- oder Log-Port.</small>';
   h+='</div>';
   h+='<div class="box"><b>So klappt es</b><ol class="steps">'+
     '<li>PS5 jailbreaken und <b>etaHEN</b> starten. Dessen FTP-Server läuft auf Port <b>1337</b>. Alternativ den Payload <b>ftpsrv</b> senden (Port <b>2121</b>).</li>'+
@@ -295,7 +348,7 @@ function viewCon(){
     '<li>Eintippen, Verbinden – fertig. Dateien landen im Handy unter <b>Download/Fox PS5</b>.</li></ol></div>';
   return h+'</div>';
 }
-function portName(p){var a=FTP_PORTS.concat(PAY_PORTS).filter(function(x){return x[0]===p;})[0];return a?a[1]:'';}
+function portName(p){var a=FTP_PORTS.concat(PAY_PORTS).concat([[9081,'Log']]).filter(function(x){return x[0]===p;})[0];return a?a[1]:'';}
 
 function crumbs(){
   var parts=cwd.split('/').filter(Boolean),h='<div class="crumbs" id="crumbs"><button data-act="cd" data-p="/">/</button>',acc='';
@@ -303,21 +356,30 @@ function crumbs(){
   return h+'</div>';
 }
 var QUICK=[['/','Start'],['/data','data'],['/mnt/usb0','USB 0'],['/mnt/usb1','USB 1'],['/mnt/ext0','Ext. SSD'],['/data/etaHEN','etaHEN']];
+var SORTS={name:'Name',size:'Größe',time:'Datum'};
+function selCount(){return Object.keys(sel).length;}
 function viewFiles(){
   var h='<div class="view">';
   if(!conn){
     return h+'<div class="empty">'+'<svg viewBox="0 0 112 108"><use href="#fox"/></svg><b>Noch nicht verbunden</b><span>Verbinde dich zuerst mit dem FTP-Server deiner PS5.</span><button class="btn pri" data-act="tab-con">'+ic('plug')+'Zum Verbinden</button></div></div>';
   }
-  var fav=set.favs.indexOf(cwd)>=0;
-  h+='<div class="chips scroll">'+QUICK.map(function(q){return '<button class="chip" data-act="cd" data-p="'+q[0]+'" aria-pressed="'+(cwd===q[0])+'">'+q[1]+'</button>';}).join('')+
-    set.favs.filter(function(f){return !QUICK.some(function(q){return q[0]===f;});}).map(function(f){return '<button class="chip" data-act="cd" data-p="'+esc(f)+'" aria-pressed="'+(cwd===f)+'">★ '+esc(f.split('/').pop()||'/')+'</button>';}).join('')+'</div>';
-  h+=crumbs();
-  h+='<div class="tools"><button class="ib" data-act="up" aria-label="Ordner hoch"'+(cwd==='/'?' disabled':'')+'>'+ic('up')+'</button>'+
-    '<button class="ib star'+(fav?' on':'')+'" data-act="fav" aria-label="Ordner merken">'+ic('star')+'</button>'+
-    '<span class="grow"></span>'+
-    '<button class="btn sm" data-act="mkdir">'+ic('newdir')+'Ordner</button>'+
-    '<button class="btn sm pri" data-act="upload">'+ic('upload')+'Hochladen</button>'+
-    '<button class="ib" data-act="refresh" aria-label="Aktualisieren">'+ic('refresh')+'</button></div>';
+  if(selMode){
+    var n=selCount();
+    h+='<div class="selbar"><b>'+n+' ausgewählt</b><button class="btn sm" data-act="selAll">Alle</button><button class="btn sm" data-act="selDl"'+(n?'':' disabled')+'>'+ic('down')+'Laden</button><button class="btn sm" data-act="selDel"'+(n?'':' disabled')+'>'+ic('trash')+'</button><button class="ib" data-act="selEnd" aria-label="Auswahl beenden">'+ic('x')+'</button></div>';
+  }else{
+    var fav=set.favs.indexOf(cwd)>=0;
+    h+='<div class="chips scroll">'+QUICK.map(function(q){return '<button class="chip" data-act="cd" data-p="'+q[0]+'" aria-pressed="'+(cwd===q[0])+'">'+q[1]+'</button>';}).join('')+
+      set.favs.filter(function(f){return !QUICK.some(function(q){return q[0]===f;});}).map(function(f){return '<button class="chip" data-act="cd" data-p="'+esc(f)+'" aria-pressed="'+(cwd===f)+'">★ '+esc(f.split('/').pop()||'/')+'</button>';}).join('')+'</div>';
+    h+=crumbs();
+    h+='<div class="tools"><button class="ib" data-act="up" aria-label="Ordner hoch"'+(cwd==='/'?' disabled':'')+'>'+ic('up')+'</button>'+
+      '<button class="ib star'+(fav?' on':'')+'" data-act="fav" aria-label="Ordner merken">'+ic('star')+'</button>'+
+      '<button class="ib" data-act="sortMenu" aria-label="Sortieren">'+ic('sort')+'</button>'+
+      '<button class="ib" data-act="selStart" aria-label="Auswählen">'+ic('select')+'</button>'+
+      '<span class="grow"></span>'+
+      '<button class="btn sm" data-act="mkdir">'+ic('newdir')+'Ordner</button>'+
+      '<button class="btn sm pri" data-act="upload">'+ic('upload')+'Hoch</button>'+
+      '<button class="ib" data-act="refresh" aria-label="Aktualisieren">'+ic('refresh')+'</button></div>';
+  }
   if(xfer)h+=xferBox();
   if(items.length>12||filter)h+='<input type="text" id="filter" placeholder="In diesem Ordner filtern …" value="'+esc(filter)+'" autocomplete="off">';
   if(loading)h+='<div class="empty"><span class="spin"></span>Lade Ordner …</div>';
@@ -327,9 +389,12 @@ function viewFiles(){
     if(!vis.length)h+='<div class="empty"><b>'+(f?'Nichts gefunden':'Ordner ist leer')+'</b></div>';
     else{
       var nd=items.filter(function(x){return x.dir;}).length;
-      h+='<small class="hint">'+nd+' Ordner · '+(items.length-nd)+' Dateien</small><div class="flist">'+vis.map(function(x){
-        var d=x.dir||x.link;
-        return '<div class="fr"><div class="fi'+(d?' d':'')+'">'+ic(x.link?'link':d?'folder':'file')+'</div>'+
+      h+='<small class="hint">'+nd+' Ordner · '+(items.length-nd)+' Dateien · sortiert nach '+SORTS[set.sort.k]+(set.sort.d?' ↓':' ↑')+(selMode?'':' · lange drücken zum Auswählen')+'</small><div class="flist">'+vis.map(function(x){
+        var d=x.dir||x.link,on=!!sel[x.name];
+        if(selMode)return '<div class="fr'+(on?' sel':'')+'"><div class="fi'+(d?' d':'')+'">'+ic(x.link?'link':d?'folder':'file')+'</div>'+
+          '<button class="tx" data-act="selTog" data-i="'+x.i+'"><b>'+esc(x.name)+'</b><small>'+(d?'Ordner':mb(x.size))+'</small></button>'+
+          '<button class="ib" data-act="selTog" data-i="'+x.i+'" aria-label="Auswählen"><span class="ck'+(on?' on':'')+'">'+(on?ic('check'):'')+'</span></button></div>';
+        return '<div class="fr" data-long="'+x.i+'"><div class="fi'+(d?' d':'')+'">'+ic(x.link?'link':d?'folder':IMG_EXT.test(x.name)?'image':'file')+'</div>'+
           '<button class="tx" data-act="'+(d?'open':'fmenu')+'" data-i="'+x.i+'"><b>'+esc(x.name)+'</b><small>'+(d?'Ordner':mb(x.size))+(x.time?' · '+dateDE(x.time):'')+'</small></button>'+
           '<button class="ib" data-act="fmenu" data-i="'+x.i+'" aria-label="Aktionen">'+ic('dots')+'</button></div>';
       }).join('')+'</div>';
@@ -339,20 +404,23 @@ function viewFiles(){
 }
 function xferBox(){
   var p=xfer.total?Math.min(100,Math.round(xfer.done/xfer.total*100)):0,sec=(Date.now()-xfer.t0)/1000,sp=sec>0.5?xfer.done/sec:0;
-  return '<div class="xf" id="xf"><div class="top"><b id="xfN">'+(xfer.kind==='up'?'↑ ':'↓ ')+esc(xfer.name)+'</b><button class="btn sm" data-act="cancel">Abbrechen</button></div>'+
-    '<div class="prog"><i id="xfB" style="width:'+p+'%"></i></div><small id="xfT">'+xText(p,sp)+'</small></div>';
+  return '<div class="xf" id="xf"><div class="top"><b id="xfN">'+(xfer.kind==='up'?'↑ ':'↓ ')+esc(xfer.cur||xfer.name)+'</b><button class="btn sm" data-act="cancel">Abbrechen</button></div>'+
+    '<div class="prog"><i id="xfB" style="width:'+p+'%"></i></div><small id="xfT">'+xText(p,sp)+'</small><small>Läuft auch im Hintergrund weiter – du kannst das Display ausmachen.</small></div>';
 }
 function xText(p,sp){
+  if(xfer.retry)return '<span class="retry">Verbindung weg – neuer Versuch '+xfer.retry+'/6 … macht danach an der gleichen Stelle weiter</span>';
   var t=mb(xfer.done)+(xfer.total?' von '+mb(xfer.total)+' · '+p+' %':'');
   if(xfer.count>1)t+=' · Datei '+Math.min(xfer.index+1,xfer.count)+'/'+xfer.count;
   if(sp)t+=' · '+mb(sp)+'/s';
+  if(sp&&xfer.total>xfer.done){var r=Math.round((xfer.total-xfer.done)/sp);t+=' · noch '+(r>=60?Math.floor(r/60)+' Min ':'')+(r%60)+' s';}
   return t;
 }
 function onProgress(e){
   if(!xfer||!e)return;
-  xfer.done=e.done||0;if(e.total)xfer.total=e.total;xfer.index=e.index||0;xfer.count=e.count||1;if(e.name)xfer.cur=e.name;
+  if(e.retry>0)xfer.retry=e.retry;else{if(xfer.retry){xfer.retry=0;}xfer.done=e.done||0;}
+  if(e.total)xfer.total=e.total;xfer.index=e.index||0;xfer.count=e.count||1;if(e.name)xfer.cur=e.name;
   var p=xfer.total?Math.min(100,Math.round(xfer.done/xfer.total*100)):0,sec=(Date.now()-xfer.t0)/1000,sp=sec>0.5?xfer.done/sec:0;
-  var b=$('#xfB'),t=$('#xfT');if(b)b.style.width=p+'%';if(t)t.textContent=xText(p,sp);
+  var b=$('#xfB'),t=$('#xfT'),n=$('#xfN');if(b)b.style.width=p+'%';if(t)t.innerHTML=xText(p,sp);if(n&&e.name)n.textContent=(xfer.kind==='up'?'↑ ':'↓ ')+e.name;
 }
 
 function viewPay(){
@@ -360,18 +428,56 @@ function viewPay(){
     '<div><p class="lbl">IP-Adresse der PS5</p><input type="text" id="phost" inputmode="decimal" placeholder="z. B. 192.168.178.45" value="'+esc(set.host)+'" autocomplete="off"></div>'+
     '<div><p class="lbl">Loader-Port</p>'+portChips(PAY_PORTS,set.pport,'pport')+'</div>'+
     '<button class="btn pri wide" data-act="addpay">'+ic('plus')+'Payload hinzufügen (.elf / .bin)</button></div>';
-  if(!pays.length)h+='<div class="empty"><b>Noch keine Payloads</b><span>Füge eine .elf- oder .bin-Datei hinzu. Sie bleibt in Fox PS5 gespeichert, beim nächsten Mal reicht ein Tipp.</span></div>';
+  if(!pays.length)h+='<div class="empty"><b>Noch keine Payloads</b><span>Füge eine .elf- oder .bin-Datei hinzu oder teile sie aus einer anderen App an Fox PS5. Sie bleibt gespeichert, beim nächsten Mal reicht ein Tipp.</span></div>';
   else{
-    h+='<p class="lbl" style="margin:4px 0 0">Gespeichert</p>';
+    h+='<div class="row" style="justify-content:space-between"><p class="lbl" style="margin:0">Gespeichert</p><button class="btn sm'+(chainMode?' pri':'')+'" data-act="chainMode">'+(chainMode?'Fertig':'Kette bauen')+'</button></div>';
+    if(chainMode||set.chain.length){
+      var cl=set.chain.filter(function(n){return pays.some(function(p){return p.name===n;});});
+      h+='<div class="box"><b>Payload-Kette</b>'+(cl.length?'<small class="hint">'+cl.map(function(n,i){return (i+1)+'. '+esc(n);}).join(' → ')+'</small>':'<small class="hint">Tippe unten auf die Payloads in der Reihenfolge, in der sie gesendet werden sollen.</small>')+
+        '<div class="row"><span class="hint">Pause zwischen den Payloads</span><div class="chips">'+[3,5,10,20].map(function(s){return '<button class="chip" data-act="chainPause" data-k="'+s+'" aria-pressed="'+(set.chainPause===s)+'">'+s+' s</button>';}).join('')+'</div></div>'+
+        (chainRun?'<div class="srow"><b><span class="spin"></span> '+esc(chainRun)+'</b></div><button class="btn wide" data-act="chainStop">Kette abbrechen</button>':
+        '<div class="row"><button class="btn pri" style="flex:1" data-act="chainGo"'+(cl.length?'':' disabled')+'>'+ic('send')+'Kette senden</button><button class="btn" data-act="chainClear">Leeren</button></div>')+'</div>';
+    }
     pays.forEach(function(p,i){
-      var ext=(p.name.split('.').pop()||'').toUpperCase().slice(0,4);
-      h+='<div class="pl"><div class="fi">'+esc(ext||'BIN')+'</div><div class="tx"><b>'+esc(p.name)+'</b><small>'+mb(p.size)+(p.time?' · zuletzt '+dateDE(p.time):'')+'</small></div>'+
+      var ext=(p.name.split('.').pop()||'').toUpperCase().slice(0,4),ci=set.chain.indexOf(p.name);
+      if(chainMode)h+='<button class="pl'+(ci>=0?' inchain':'')+'" style="border:0;text-align:left;width:100%" data-act="chainTog" data-i="'+i+'"><div class="fi">'+esc(ext||'BIN')+'</div>'+(ci>=0?'<span class="num">'+(ci+1)+'</span>':'')+'<div class="tx"><b>'+esc(p.name)+'</b><small>'+mb(p.size)+'</small></div></button>';
+      else h+='<div class="pl"><div class="fi">'+esc(ext||'BIN')+'</div><div class="tx"><b>'+esc(p.name)+'</b><small>'+mb(p.size)+(p.time?' · zuletzt '+dateDE(p.time):'')+'</small></div>'+
         '<button class="btn sm pri" data-act="sendpay" data-i="'+i+'">'+(p.sending?'<span class="spin"></span>':ic('send'))+'Senden</button>'+
         '<button class="ib" data-act="delpay" data-i="'+i+'" aria-label="Entfernen">'+ic('trash')+'</button></div>';
     });
   }
-  h+='<div class="box"><b>Gut zu wissen</b><small class="hint">Der Payload-Loader muss auf der PS5 schon laufen: <b>elfldr</b> hört auf Port 9021, der ELF-Loader von <b>etaHEN</b> je nach Version auf 9027 oder 9021. Fox PS5 schickt die Datei einfach an diesen Port, genau wie ein PC-Payload-Sender.</small></div>';
+  h+='<div class="box"><b>Gut zu wissen</b><small class="hint">Der Payload-Loader muss auf der PS5 schon laufen: <b>elfldr</b> hört auf Port 9021, der ELF-Loader von <b>etaHEN</b> je nach Version auf 9027 oder 9021. Mit einer Kette schickst du z. B. erst kstuff und danach ftpsrv mit einem Tipp.</small></div>';
   return h+'</div>';
+}
+
+function viewLog(){
+  return '<div class="view"><div class="box"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Systemprotokoll</h2>'+
+    (klog.on?'<button class="btn sm" data-act="klogStop">'+ic('stop')+'Stopp</button>':'<button class="btn sm pri" data-act="klogStart"'+(klog.starting?' disabled':'')+'>'+(klog.starting?'<span class="spin"></span>':ic('play'))+'Start</button>')+'</div>'+
+    '<div class="f2"><input type="text" id="khost" inputmode="decimal" placeholder="IP der PS5" value="'+esc(set.host)+'" autocomplete="off"><input type="text" id="kport" inputmode="numeric" placeholder="Port" value="'+set.kport+'"></div>'+
+    '<small class="hint">etaHEN schickt sein Protokoll (klog) auf Port 9081. Hilfreich, wenn ein Payload oder Spiel abstürzt.</small></div>'+
+    '<div class="tools"><input type="text" id="kfilter" placeholder="Filtern, z. B. error" value="'+esc(klog.filter)+'" autocomplete="off" style="flex:1"><button class="ib" data-act="klogAuto" aria-label="Automatisch mitscrollen" style="color:'+(klog.auto?'var(--accent)':'var(--muted)')+'">'+ic('down')+'</button></div>'+
+    '<pre class="logbox" id="logbox"></pre>'+
+    '<div class="row"><small class="hint" id="kcount" style="flex:1"></small><button class="btn sm" data-act="klogCopy">'+ic('copy')+'Kopieren</button><button class="btn sm" data-act="klogSave">'+ic('save')+'Speichern</button><button class="btn sm" data-act="klogClear">'+ic('trash')+'</button></div></div>';
+}
+function logLine(l){
+  var c=/error|fail|panic|fatal|crash|exception/i.test(l)?'e':/warn/i.test(l)?'w':'';
+  var t=esc(l);
+  if(klog.filter){var re=new RegExp('('+klog.filter.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig');t=t.replace(re,'<mark>$1</mark>');}
+  return c?'<span class="'+c+'">'+t+'</span>':t;
+}
+function visLines(){var f=klog.filter.toLowerCase();return f?klog.lines.filter(function(l){return l.toLowerCase().indexOf(f)>=0;}):klog.lines;}
+function drawLog(full,added){
+  var b=$('#logbox');if(!b)return;
+  if(full||klog.filter){var v=visLines();b.innerHTML=v.length?v.slice(-1500).map(logLine).join('\n'):'<span style="color:#77777f">'+(klog.on?'Warte auf Meldungen …':'Tippe auf Start, um das Protokoll der PS5 mitzulesen.')+'</span>';}
+  else if(added&&added.length){if(!b.dataset.has){b.innerHTML='';}b.insertAdjacentHTML('beforeend',(b.dataset.has?'\n':'')+added.map(logLine).join('\n'));}
+  b.dataset.has=klog.lines.length?'1':'';
+  if(klog.auto)b.scrollTop=b.scrollHeight;
+  var c=$('#kcount');if(c)c.textContent=klog.lines.length+' Zeilen'+(klog.on?' · live':'');
+}
+function onKlog(e){
+  var a=(e&&e.lines)||[];if(!a.length)return;
+  klog.lines=klog.lines.concat(a);var cut=klog.lines.length>5000;if(cut)klog.lines=klog.lines.slice(-4000);
+  if(tab==='log')drawLog(cut,a);
 }
 
 function go(t){tab=t;save('fp-tab',t);Array.prototype.forEach.call(document.querySelectorAll('.bnav button'),function(b){if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});render();$('#main').scrollTop=0;if(t==='pay')loadPays();}
@@ -395,8 +501,8 @@ async function connect(){
     conn=true;
     set.recent=[{host:set.host,port:set.port}].concat(set.recent.filter(function(x){return !(x.host===set.host&&x.port===set.port);})).slice(0,5);
     saveSet();
-    toast('Verbunden mit '+set.host+(r&&r.system?' ('+r.system+')':''));
-    cwd=set.lastPath[set.host]||'/';connecting=false;go('files');openDir(cwd,true);
+    toast('Verbunden mit '+(consoleName(set.host,set.port)||set.host)+(r&&r.system?' ('+r.system+')':''));
+    cwd=set.lastPath[set.host]||'/';connecting=false;selMode=false;sel={};go('files');openDir(cwd,true);
   }catch(e){conn=false;connecting=false;render();showErr('Verbindung fehlgeschlagen',e);}
 }
 function showErr(t,e){
@@ -404,11 +510,19 @@ function showErr(t,e){
     '<div class="srow"><b>Prüfe kurz</b><small>• PS5 ist an und gejailbreakt, etaHEN bzw. ftpsrv läuft<br>• Handy im gleichen WLAN (nicht mobile Daten)<br>• IP und Port stimmen (etaHEN 1337, ftpsrv 2121)<br>• Mit „Ports prüfen“ siehst du, welcher Port offen ist</small></div>'+
     '<button class="btn wide" data-act="close">OK</button>');
 }
-function sortItems(a){return a.sort(function(x,y){var dx=x.dir||x.link?0:1,dy=y.dir||y.link?0:1;return dx-dy||x.name.localeCompare(y.name,'de',{numeric:true,sensitivity:'base'});});}
+function sortItems(a){
+  var k=set.sort.k,d=set.sort.d?-1:1;
+  return a.sort(function(x,y){
+    var dx=x.dir||x.link?0:1,dy=y.dir||y.link?0:1;if(dx!==dy)return dx-dy;
+    var r=0;if(k==='size')r=(x.size||0)-(y.size||0);else if(k==='time')r=(x.time||0)-(y.time||0);
+    if(!r)r=x.name.localeCompare(y.name,'de',{numeric:true,sensitivity:'base'});
+    return r*d;
+  });
+}
 async function openDir(path,first){
   if(!P)return;
   if(xfer){toast('Warte, bis die Übertragung fertig ist.');return;}
-  loading=true;listErr='';if(path!==cwd)filter='';cwd=path;if(tab==='files')render();
+  loading=true;listErr='';if(path!==cwd){filter='';sel={};}cwd=path;if(tab==='files')render();
   try{
     var r=await P.list({path:path});
     items=sortItems(r.items||[]);
@@ -421,36 +535,61 @@ async function openDir(path,first){
   loading=false;if(tab==='files')render();
   var c=$('#crumbs');if(c)c.scrollLeft=c.scrollWidth;
 }
+function sortMenu(){
+  function o(k){var on=set.sort.k===k;return '<button class="btn wide'+(on?' pri':'')+'" data-act="sortBy" data-k="'+k+'">'+SORTS[k]+(on?(set.sort.d?' ↓ absteigend':' ↑ aufsteigend'):'')+'</button>';}
+  openSheet('<h3>Sortieren</h3>'+o('name')+o('size')+o('time')+'<small class="hint">Nochmal tippen dreht die Reihenfolge um. Ordner stehen immer oben.</small>');
+}
+function isText(x){return !x.dir&&(TEXT_EXT.test(x.name)||(x.size<65536&&!/\.(bin|elf|self|sprx|prx|pkg|exe|dat|img|zip|rar|7z|png|jpe?g|gif|webp|mp4|mkv|iso)$/i.test(x.name)));}
 function fmenu(i){
   var x=items[i];if(!x)return;var d=x.dir||x.link,path=join(cwd,x.name);
   openSheet('<h3>'+esc(x.name)+'</h3><div class="srow"><small>'+esc(path)+'</small><small>'+(d?'Ordner':mb(x.size))+(x.time?' · '+dateDE(x.time):'')+'</small></div>'+
     (d?'<button class="btn wide" data-act="open" data-i="'+i+'">'+ic('folder')+'Öffnen</button>':'')+
+    (!d&&IMG_EXT.test(x.name)?'<button class="btn wide" data-act="viewImg" data-i="'+i+'">'+ic('image')+'Bild ansehen</button>':'')+
+    (!d&&isText(x)?'<button class="btn wide" data-act="edit" data-i="'+i+'">'+ic('edit')+'Ansehen / bearbeiten</button>':'')+
     '<button class="btn pri wide" data-act="dl" data-i="'+i+'">'+ic('down')+(d?'Ganzen Ordner aufs Handy laden':'Aufs Handy laden')+'</button>'+
+    (d?'<button class="btn wide" data-act="backup" data-i="'+i+'">'+ic('backup')+'Als Sicherung mit Datum laden</button>':'')+
     '<button class="btn wide" data-act="ren" data-i="'+i+'">'+ic('edit')+'Umbenennen</button>'+
     '<button class="btn wide" data-act="del" data-i="'+i+'" style="color:var(--bad)">'+ic('trash')+'Löschen</button>');
 }
-async function download(i){
-  var x=items[i];if(!x||!needP())return;closeSheet();
+function askNotifyOnce(){if(P&&!set.askedN){set.askedN=true;saveSet();try{P.askNotify();}catch(e){}}}
+async function downloadItems(list,dest,label){
+  if(!list.length||!needP())return;closeSheet();
   if(xfer){toast('Es läuft schon eine Übertragung.');return;}
-  var d=!!(x.dir||x.link);
-  xfer={kind:'down',name:x.name,total:d?0:x.size,done:0,t0:Date.now(),index:0,count:1};render();
+  askNotifyOnce();
+  var total=list.every(function(x){return !(x.dir||x.link);})?list.reduce(function(s,x){return s+(x.size||0);},0):0;
+  xfer={kind:'down',name:label||(list.length>1?list.length+' Einträge':list[0].name),total:total,done:0,t0:Date.now(),index:0,count:1,retry:0};render();
   try{
-    var r=await P.download({path:join(cwd,x.name),dir:d,size:x.size||0,id:'dl'});
-    xfer=null;render();
-    toast((r.count>1?r.count+' Dateien ('+mb(r.bytes)+')':x.name)+' gespeichert in '+r.where,5000);
+    var r=await P.download({items:list.map(function(x){return {path:join(cwd,x.name),dir:!!x.dir,link:!!x.link,size:x.size||0};}),dest:dest||'',id:'dl'});
+    xfer=null;if(selMode){selMode=false;sel={};}render();
+    toast((r.count>1?r.count+' Dateien ('+mb(r.bytes)+')':list[0].name)+' gespeichert in '+r.where,5500);
   }catch(e){var m=errText(e);xfer=null;render();if(/Abgebrochen/.test(m))toast('Abgebrochen.');else showErr('Herunterladen fehlgeschlagen',e);}
 }
-async function upload(){
-  if(!needP())return;
+function uploadMenu(){
+  openSheet('<h3>Auf die PS5 laden</h3><div class="srow"><small>Ziel: '+esc(cwd)+'</small></div>'+
+    '<button class="btn pri wide" data-act="upFiles">'+ic('file')+'Dateien auswählen</button>'+
+    '<button class="btn wide" data-act="upFolder">'+ic('folder')+'Ganzen Ordner auswählen</button>');
+}
+async function uploadFiles(files,label,dir){
+  if(!files.length)return;
   if(xfer){toast('Es läuft schon eine Übertragung.');return;}
-  var r;try{r=await P.pickFiles({multiple:true});}catch(e){toast(errText(e));return;}
-  var files=(r&&r.files)||[];if(!files.length)return;
+  askNotifyOnce();
   var total=files.reduce(function(s,f){return s+(f.size||0);},0);
-  xfer={kind:'up',name:files.length>1?files.length+' Dateien':files[0].name,total:total,done:0,t0:Date.now(),index:0,count:files.length};render();
+  xfer={kind:'up',name:label||(files.length>1?files.length+' Dateien':files[0].name),total:total,done:0,t0:Date.now(),index:0,count:files.length,retry:0};render();
   try{
-    await P.upload({dir:cwd,files:files,id:'up'});
-    xfer=null;toast(files.length+(files.length>1?' Dateien':' Datei')+' auf die PS5 geladen.');openDir(cwd);
+    await P.upload({dir:dir||cwd,files:files,id:'up'});
+    xfer=null;toast(files.length+(files.length>1?' Dateien':' Datei')+' auf die PS5 geladen.');if(conn)openDir(cwd);
   }catch(e){var m=errText(e);xfer=null;render();if(/Abgebrochen/.test(m)){toast('Abgebrochen.');openDir(cwd);}else showErr('Hochladen fehlgeschlagen',e);}
+}
+async function upFiles(){
+  closeSheet();if(!needP())return;
+  var r;try{r=await P.pickFiles({multiple:true});}catch(e){toast(errText(e));return;}
+  uploadFiles((r&&r.files)||[]);
+}
+async function upFolder(){
+  closeSheet();if(!needP())return;
+  var r;try{toast('Ordner wählen …',1500);r=await P.pickFolder();}catch(e){toast(errText(e));return;}
+  var f=(r&&r.files)||[];if(!f.length){if(r&&r.name)toast('Der Ordner ist leer.');return;}
+  uploadFiles(f,'Ordner „'+r.name+'“ ('+f.length+' Dateien)');
 }
 function askName(title,val,act,i){
   openSheet('<h3>'+esc(title)+'</h3><input type="text" id="nm" value="'+esc(val)+'" autocomplete="off"><button class="btn pri wide" data-act="'+act+'" data-i="'+(i==null?-1:i)+'">OK</button><button class="btn wide" data-act="close">Abbrechen</button>');
@@ -466,35 +605,106 @@ async function doRename(i){
   closeSheet();if(n===x.name)return;
   try{await P.rename({from:join(cwd,x.name),to:join(cwd,n)});toast('Umbenannt.');openDir(cwd);}catch(e){showErr('Umbenennen fehlgeschlagen',e);}
 }
-function askDel(i){
-  var x=items[i];if(!x)return;var d=x.dir;
-  openSheet('<h3>Wirklich löschen?</h3><div class="srow"><b>'+esc(x.name)+'</b><small>'+(d?'Der Ordner wird mit allem Inhalt auf der PS5 gelöscht. Das lässt sich nicht rückgängig machen.':'Die Datei wird auf der PS5 gelöscht. Das lässt sich nicht rückgängig machen.')+'</small></div>'+
-    '<button class="btn wide" data-act="delgo" data-i="'+i+'" style="background:var(--bad);color:#fff">'+ic('trash')+'Löschen</button><button class="btn wide" data-act="close">Abbrechen</button>');
+function askDel(list){
+  if(!list.length)return;var dirs=list.some(function(x){return x.dir;});
+  openSheet('<h3>Wirklich löschen?</h3><div class="srow"><b>'+(list.length>1?list.length+' Einträge':esc(list[0].name))+'</b>'+(list.length>1?'<small>'+list.slice(0,6).map(function(x){return esc(x.name);}).join(', ')+(list.length>6?' …':'')+'</small>':'')+
+    '<small>'+(dirs?'Ordner werden mit allem Inhalt auf der PS5 gelöscht. ':'')+'Das lässt sich nicht rückgängig machen.</small></div>'+
+    '<button class="btn wide" data-act="delgo" style="background:var(--bad);color:#fff">'+ic('trash')+'Löschen</button><button class="btn wide" data-act="close">Abbrechen</button>');
+  pendingDel=list;
 }
-async function doDel(i){
-  var x=items[i];if(!x)return;
-  openSheet('<h3>Lösche …</h3><div class="srow"><b><span class="spin"></span> '+esc(x.name)+'</b><small>Bei großen Ordnern dauert das etwas.</small></div>');
-  try{await P.remove({path:join(cwd,x.name),dir:!!x.dir});closeSheet();toast('Gelöscht.');openDir(cwd);}catch(e){closeSheet();showErr('Löschen fehlgeschlagen',e);openDir(cwd);}
+var pendingDel=[];
+async function doDel(){
+  var list=pendingDel;pendingDel=[];if(!list.length)return;
+  for(var k=0;k<list.length;k++){
+    var x=list[k];
+    openSheet('<h3>Lösche …</h3><div class="srow"><b><span class="spin"></span> '+esc(x.name)+'</b><small>'+(list.length>1?(k+1)+' von '+list.length+' · ':'')+'Bei großen Ordnern dauert das etwas.</small></div>');
+    try{await P.remove({path:join(cwd,x.name),dir:!!x.dir});}
+    catch(e){closeSheet();showErr('Löschen fehlgeschlagen',e);openDir(cwd);return;}
+  }
+  closeSheet();toast(list.length>1?list.length+' Einträge gelöscht.':'Gelöscht.');selMode=false;sel={};openDir(cwd);
 }
+
+/* ----- Ansehen / Bearbeiten ----- */
+var editCur=null;
+async function openEditor(i){
+  var x=items[i];if(!x||!needP())return;
+  if(x.size>1048576){toast('Datei ist zu groß für den Editor (max. 1 MB).');return;}
+  openSheet('<h3>'+esc(x.name)+'</h3><div class="empty"><span class="spin"></span>Lade …</div>');
+  try{
+    var r=await P.readFile({path:join(cwd,x.name),max:1048576});
+    var bytes=b64ToBytes(r.data||''),txt=new TextDecoder('utf-8').decode(bytes);
+    editCur={path:join(cwd,x.name),name:x.name,orig:txt};
+    openSheet('<h3>'+esc(x.name)+'</h3><textarea class="edit" id="edtxt" spellcheck="false" autocapitalize="off" autocomplete="off">'+esc(txt)+'</textarea>'+
+      '<div class="row"><button class="btn pri" style="flex:1" data-act="editSave">'+ic('save')+'Auf der PS5 speichern</button><button class="btn" data-act="editLocal">'+ic('down')+'Aufs Handy</button></div>'+
+      '<small class="hint">'+mb(r.size)+' · Vor dem Speichern legt Fox PS5 eine Kopie „'+esc(x.name)+'.bak“ an.</small>');
+  }catch(e){closeSheet();showErr('Öffnen fehlgeschlagen',e);}
+}
+async function editSave(){
+  if(!editCur)return;var t=($('#edtxt')||{}).value;if(t==null)return;
+  if(t===editCur.orig){toast('Nichts geändert.');return;}
+  try{
+    await P.writeFile({path:editCur.path+'.bak',data:textToB64(editCur.orig)});
+    await P.writeFile({path:editCur.path,data:textToB64(t)});
+    editCur.orig=t;toast('Gespeichert. Sicherung: '+editCur.name+'.bak',4500);closeSheet();openDir(cwd);
+  }catch(e){showErr('Speichern fehlgeschlagen',e);}
+}
+async function editLocal(){
+  if(!editCur)return;var t=($('#edtxt')||{}).value||'';
+  try{var r=await P.saveLocal({name:editCur.name,data:textToB64(t),mime:'text/plain'});toast('Gespeichert in '+r.where,4500);}catch(e){toast(errText(e));}
+}
+async function viewImg(i){
+  var x=items[i];if(!x||!needP())return;
+  if(x.size>12*1048576){toast('Bild ist zu groß für die Vorschau.');return;}
+  openSheet('<h3>'+esc(x.name)+'</h3><div class="empty"><span class="spin"></span>Lade …</div>');
+  try{
+    var r=await P.readFile({path:join(cwd,x.name),max:12*1048576});
+    var ext=x.name.split('.').pop().toLowerCase().replace('jpg','jpeg');
+    openSheet('<h3>'+esc(x.name)+'</h3><img class="pview" alt="" src="data:image/'+ext+';base64,'+r.data+'"><small class="hint" style="text-align:center">'+mb(r.size)+'</small><button class="btn pri wide" data-act="dl" data-i="'+i+'">'+ic('down')+'Aufs Handy laden</button>');
+  }catch(e){closeSheet();showErr('Vorschau fehlgeschlagen',e);}
+}
+
 function askPort(kind){
   openSheet('<h3>Eigener Port</h3><input type="text" id="portIn" inputmode="numeric" value="'+(kind==='f'?set.port:set.pport)+'"><button class="btn pri wide" data-act="portok" data-k="'+kind+'">OK</button>');
   setTimeout(function(){var n=$('#portIn');if(n){n.focus();n.select();}},250);
 }
 async function scan(){
   if(!needP())return;readCon();scanning=true;scanRes=null;render();
-  try{scanRes=await P.scan({ports:[1337,2121,9021,9027,9020]});scanRes.found=(scanRes.found||[]).sort(function(a,b){return +a.host.split('.')[3]-+b.host.split('.')[3];});}
+  try{scanRes=await P.scan({ports:[1337,2121,9021,9027,9020,9081]});scanRes.found=(scanRes.found||[]).sort(function(a,b){return +a.host.split('.')[3]-+b.host.split('.')[3];});}
   catch(e){toast('Suche fehlgeschlagen: '+errText(e));}
   scanning=false;render();
 }
 async function probe(){
   readCon();if(!validIp(set.host)){toast('Bitte zuerst die IP eingeben.');return;}if(!needP())return;
-  var all=FTP_PORTS.concat(PAY_PORTS);if(!all.some(function(p){return p[0]===set.port;}))all.push([set.port,'FTP']);
+  var all=FTP_PORTS.concat(PAY_PORTS).concat([[9081,'Log']]);if(!all.some(function(p){return p[0]===set.port;}))all.push([set.port,'FTP']);
   toast('Prüfe Ports …',2000);
   try{var r=await P.probe({host:set.host,ports:all.map(function(p){return p[0];})}),open=r.open||[];
     probeRes=all.map(function(p){return {port:p[0],nm:p[1],open:open.indexOf(p[0])>=0};});render();
     if(!open.length)toast('Kein Port offen. Ist die PS5 an und etaHEN gestartet?',5000);
   }catch(e){toast(errText(e));}
 }
+
+/* ----- Konsolen ----- */
+function saveConSheet(i){
+  var c=i>=0?set.consoles[i]:null;
+  if(!c){readCon();if(!validIp(set.host)){toast('Bitte zuerst die IP eingeben.');return;}}
+  openSheet('<h3>'+(c?'Konsole bearbeiten':'Konsole speichern')+'</h3>'+
+    '<div><p class="lbl">Name</p><input type="text" id="cname" placeholder="z. B. PS5 Wohnzimmer" value="'+esc(c?c.name:'')+'" autocomplete="off"></div>'+
+    '<div class="f2"><div><p class="lbl">IP</p><input type="text" id="chost" inputmode="decimal" value="'+esc(c?c.host:set.host)+'"></div><div><p class="lbl">FTP-Port</p><input type="text" id="cport" inputmode="numeric" value="'+(c?c.port:set.port)+'"></div></div>'+
+    '<div><p class="lbl">Payload-Port</p><input type="text" id="cpport" inputmode="numeric" value="'+(c?c.pport:set.pport)+'"></div>'+
+    '<button class="btn pri wide" data-act="conOk" data-i="'+(c?i:-1)+'">Speichern</button>'+
+    (c?'<button class="btn wide" data-act="conDel" data-i="'+i+'" style="color:var(--bad)">'+ic('trash')+'Entfernen</button>':''));
+  setTimeout(function(){var n=$('#cname');if(n&&!c)n.focus();},250);
+}
+function conOk(i){
+  var name=(($('#cname')||{}).value||'').trim(),host=(($('#chost')||{}).value||'').trim(),port=parseInt(($('#cport')||{}).value,10),pport=parseInt(($('#cpport')||{}).value,10);
+  if(!name){toast('Bitte einen Namen eingeben.');return;}
+  if(!validIp(host)){toast('Ungültige IP.');return;}
+  if(!(port>0&&port<65536))port=1337;if(!(pport>0&&pport<65536))pport=9021;
+  var c={name:name,host:host,port:port,pport:pport};
+  if(i>=0)set.consoles[i]=c;else set.consoles.push(c);
+  saveSet();closeSheet();render();toast('„'+name+'“ gespeichert.');
+}
+function useCon(i){var c=set.consoles[i];if(!c)return;set.host=c.host;set.port=c.port;set.pport=c.pport;saveSet();render();connect();}
 
 /* ================= Payloads ================= */
 async function loadPays(){if(!P)return;try{var r=await P.listPayloads();pays=r.files||[];}catch(e){}if(tab==='pay')render();}
@@ -503,14 +713,72 @@ async function addPay(){
   try{var r=await P.pickPayload();var f=(r&&r.files)||[];if(f.length)toast(f.length>1?f.length+' Payloads hinzugefügt.':'„'+f[0].name+'“ hinzugefügt.');}catch(e){toast(errText(e));}
   loadPays();
 }
+function payHost(){var h=$('#phost');if(h){set.host=h.value.trim();saveSet();}if(!validIp(set.host)){toast('Bitte eine gültige IP eingeben.');return false;}return true;}
 async function sendPay(i){
-  var p=pays[i];if(!p||!needP())return;
-  var h=$('#phost');if(h){set.host=h.value.trim();saveSet();}
-  if(!validIp(set.host)){toast('Bitte eine gültige IP eingeben.');return;}
+  var p=pays[i];if(!p||!needP()||!payHost())return;
   if(p.sending)return;p.sending=true;render();
   try{var r=await P.sendPayload({host:set.host,port:set.pport,name:p.name});toast('„'+p.name+'“ gesendet ('+mb(r.bytes)+') an '+set.host+':'+set.pport,5000);}
   catch(e){showErr('Senden fehlgeschlagen',e);}
   p.sending=false;loadPays();
+}
+var chainStop=false;
+async function chainGo(){
+  if(!needP()||!payHost())return;
+  var list=set.chain.filter(function(n){return pays.some(function(p){return p.name===n;});});if(!list.length)return;
+  chainStop=false;
+  for(var k=0;k<list.length;k++){
+    if(chainStop)break;
+    chainRun=(k+1)+'/'+list.length+': sende '+list[k]+' …';render();
+    try{await P.sendPayload({host:set.host,port:set.pport,name:list[k]});}
+    catch(e){chainRun=null;render();showErr('Kette gestoppt bei „'+list[k]+'“',e);return;}
+    if(k<list.length-1){
+      for(var s=set.chainPause;s>0&&!chainStop;s--){chainRun=(k+1)+'/'+list.length+' gesendet · nächster in '+s+' s';render();await wait(1000);}
+    }
+  }
+  chainRun=null;render();toast(chainStop?'Kette abgebrochen.':'Kette fertig: '+list.length+' Payloads gesendet.',5000);loadPays();
+}
+
+/* ================= Geteilte Dateien ================= */
+var shared=[];
+function takeShared(files){
+  if(!files||!files.length)return;shared=files;
+  var payLike=files.every(function(f){return /\.(elf|bin|self|so)$/i.test(f.name);});
+  openSheet('<h3>An Fox PS5 geteilt</h3><div class="srow"><b>'+(files.length>1?files.length+' Dateien':esc(files[0].name))+'</b><small>'+mb(files.reduce(function(s,f){return s+(f.size||0);},0))+'</small></div>'+
+    '<button class="btn wide'+(payLike?' pri':'')+'" data-act="shPay">'+ic('send')+'Als Payload speichern</button>'+
+    (payLike?'<button class="btn wide" data-act="shPaySend">'+ic('send')+'Speichern und gleich senden</button>':'')+
+    '<button class="btn wide'+(payLike?'':' pri')+'" data-act="shUp">'+ic('upload')+(conn?'Auf die PS5 laden ('+esc(cwd)+')':'Auf die PS5 laden (erst verbinden)')+'</button>'+
+    '<button class="btn wide" data-act="close">Abbrechen</button>');
+}
+async function shPay(send){
+  closeSheet();
+  for(var k=0;k<shared.length;k++){try{await P.sharedToPayload({name:shared[k].name});}catch(e){toast(errText(e));return;}}
+  await loadPays();go('pay');toast(shared.length>1?shared.length+' Payloads gespeichert.':'„'+shared[0].name+'“ gespeichert.');
+  if(send){var i=pays.findIndex(function(p){return p.name===shared[0].name;});if(i>=0)sendPay(i);}
+}
+function shUp(){
+  closeSheet();
+  if(!conn){toast('Bitte zuerst mit der PS5 verbinden, dann nochmal teilen.',5000);go('con');return;}
+  go('files');uploadFiles(shared);
+}
+
+/* ================= Systemprotokoll ================= */
+async function klogStart(){
+  if(!needP())return;
+  var h=$('#khost'),p=$('#kport');if(h)set.host=h.value.trim();if(p){var v=parseInt(p.value,10);if(v>0&&v<65536)set.kport=v;}saveSet();
+  if(!validIp(set.host)){toast('Bitte eine gültige IP eingeben.');return;}
+  klog.starting=true;render();
+  try{await P.klogStart({host:set.host,port:set.kport});klog.on=true;klog.lines.push('— verbunden mit '+set.host+':'+set.kport+' · '+dateDE(Date.now())+' —');}
+  catch(e){showErr('Protokoll nicht erreichbar',e);}
+  klog.starting=false;if(tab==='log')render();
+}
+async function klogSaveFile(){
+  if(!klog.lines.length){toast('Das Protokoll ist leer.');return;}
+  try{var r=await P.saveLocal({name:'ps5-log_'+stamp()+'.txt',data:textToB64(klog.lines.join('\n')),mime:'text/plain',sub:'Logs'});toast('Gespeichert in '+r.where,5000);}catch(e){toast(errText(e));}
+}
+async function klogCopy(){
+  var t=visLines().join('\n');if(!t){toast('Nichts zu kopieren.');return;}
+  try{await navigator.clipboard.writeText(t);toast('Kopiert ('+visLines().length+' Zeilen).');}
+  catch(e){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Kopiert.');}catch(x){toast('Kopieren ging nicht.');}ta.remove();}
 }
 
 /* ================= Einstellungen ================= */
@@ -525,10 +793,11 @@ async function settingsSheet(){
   openSheet('<h3>Einstellungen</h3>'+
     '<div class="srow"><b>Aussehen</b><div class="chips">'+t('auto','Wie Handy')+t('light','Hell')+t('dark','Dunkel')+'</div></div>'+
     (isNative()?'<button class="srow" style="border:0;text-align:left" data-act="upd"><b>App-Update</b><small>'+(appVer?'Version '+appVer.code+' · ':'')+'Tippen zum Prüfen'+(upd?' · Neu: '+upd.ver:'')+'</small></button>'+
-    '<div class="srow line"><div><b>Updates automatisch suchen</b><br><small>Die Installation bestätigst du selbst</small></div><input type="checkbox" class="sw" id="autoUpd"'+(set.autoUpd?' checked':'')+' aria-label="Updates automatisch suchen"></div>':'')+
+    '<div class="srow line"><div><b>Updates automatisch suchen</b><br><small>Die Installation bestätigst du selbst</small></div><input type="checkbox" class="sw" id="autoUpd"'+(set.autoUpd?' checked':'')+' aria-label="Updates automatisch suchen"></div>'+
+    '<button class="srow" style="border:0;text-align:left" data-act="notif"><b>Benachrichtigungen erlauben</b><small>Für den Fortschritt, wenn Fox PS5 im Hintergrund lädt</small></button>':'')+
     '<div class="srow line"><div><b>Verlauf leeren</b><br><small>Zuletzt verbunden und gemerkte Ordner</small></div><button class="btn sm" data-act="clearHist">Leeren</button></div>'+
-    '<div class="srow"><b>So funktioniert es</b><small>Fox PS5 verbindet sich per FTP mit dem Server, den etaHEN oder ftpsrv auf deiner gejailbreakten PS5 startet. Heruntergeladene Dateien landen unter Download/Fox PS5. Payloads werden per Netzwerk an den Loader-Port geschickt.</small></div>'+
-    '<div class="srow"><b>Vorsicht</b><small>Auf der PS5 kannst du Systemdateien löschen. Lösche nur, was du selbst angelegt hast. Nutze das nur mit deiner eigenen Konsole.</small></div>'+
+    '<div class="srow"><b>So funktioniert es</b><small>Fox PS5 verbindet sich per FTP mit dem Server, den etaHEN oder ftpsrv auf deiner gejailbreakten PS5 startet. Übertragungen laufen im Hintergrund weiter und setzen nach einem WLAN-Aussetzer an der gleichen Stelle fort. Heruntergeladenes landet unter Download/Fox PS5, Sicherungen unter Download/Fox PS5/Sicherungen.</small></div>'+
+    '<div class="srow"><b>Vorsicht</b><small>Auf der PS5 kannst du Systemdateien löschen oder kaputt bearbeiten. Ändere nur, was du selbst angelegt hast. Nutze das nur mit deiner eigenen Konsole.</small></div>'+
     '<p class="hint" style="text-align:center">Fox PS5 · Design by <b style="color:var(--accent)">Mr.Fox</b></p>');
   var a=$('#autoUpd');if(a)a.addEventListener('change',function(e){set.autoUpd=e.target.checked;saveSet();});
 }
@@ -559,6 +828,7 @@ function updateSheet(){
 }
 async function doUpdate(){
   var U=plug('Updater');if(!U||!upd)return;
+  if(xfer){toast('Warte, bis die Übertragung fertig ist.');return;}
   if(!UPL){UPL=true;
     try{U.addListener('progress',function(e){var a=$('#updP'),b=$('#updB'),p=(e&&e.percent)||0;if(a)a.textContent='Lade … '+p+' %';if(b)b.style.width=p+'%';});}catch(x){}
     try{U.addListener('installResult',function(e){var st=e&&e.status,m=String((e&&e.message)||'');if(st===0)return;if(st===3){toast('Installation abgebrochen.');return;}
@@ -582,12 +852,25 @@ document.addEventListener('keydown',function(e){
   if(id==='host'||id==='user'||id==='pass'){e.preventDefault();e.target.blur();connect();}
   else if(id==='nm'){e.preventDefault();var b=$('#sheet [data-act="mkdirok"],#sheet [data-act="renok"]');if(b)b.click();}
   else if(id==='portIn'){e.preventDefault();var c=$('#sheet [data-act="portok"]');if(c)c.click();}
+  else if(id==='cname'||id==='chost'||id==='cport'||id==='cpport'){e.preventDefault();var d=$('#sheet [data-act="conOk"]');if(d)d.click();}
+  else if(id==='khost'||id==='kport'){e.preventDefault();e.target.blur();if(!klog.on)klogStart();}
 });
 document.addEventListener('input',function(e){
-  if(e.target.id==='filter'){filter=e.target.value;var pos=e.target.selectionStart;render();var f=$('#filter');if(f){f.focus();f.setSelectionRange(pos,pos);}}
-  if(e.target.id==='host'||e.target.id==='phost'){set.host=e.target.value.trim();saveSet();}
+  var id=e.target.id;
+  if(id==='filter'){filter=e.target.value;var pos=e.target.selectionStart;render();var f=$('#filter');if(f){f.focus();f.setSelectionRange(pos,pos);}}
+  if(id==='host'||id==='phost'||id==='khost'){set.host=e.target.value.trim();saveSet();}
+  if(id==='kfilter'){klog.filter=e.target.value;drawLog(true);}
 });
+// Lange drücken auf eine Datei: Auswahl starten
+var lpT=null,lpFired=false;
+document.addEventListener('pointerdown',function(e){
+  lpFired=false;var r=e.target.closest('[data-long]');if(!r||selMode)return;
+  lpT=setTimeout(function(){lpFired=true;var x=items[+r.dataset.long];if(!x)return;selMode=true;sel={};sel[x.name]=1;if(navigator.vibrate)try{navigator.vibrate(30);}catch(z){}render();},550);
+});
+['pointerup','pointercancel','pointermove'].forEach(function(t){document.addEventListener(t,function(e){if(t==='pointermove'&&lpT&&(Math.abs(e.movementX)+Math.abs(e.movementY))<4)return;clearTimeout(lpT);lpT=null;},true);});
+document.addEventListener('contextmenu',function(e){if(e.target.closest('[data-long]'))e.preventDefault();});
 document.addEventListener('click',async function(e){
+  if(lpFired){lpFired=false;e.preventDefault();e.stopPropagation();return;}
   var b=e.target.closest('[data-act]');if(!b)return;
   var a=b.dataset.act, i=b.dataset.i!=null?+b.dataset.i:-1;
   switch(a){
@@ -596,34 +879,70 @@ document.addEventListener('click',async function(e){
     case 'tab-files':go('files');if(conn&&!items.length&&!loading)openDir(cwd);break;
     case 'tab-con':go('con');break;
     case 'connect':connect();break;
-    case 'disconnect':if(xfer){toast('Warte, bis die Übertragung fertig ist.');break;}try{if(P)await P.disconnect();}catch(x){}conn=false;items=[];render();toast('Getrennt.');break;
+    case 'disconnect':if(xfer){toast('Warte, bis die Übertragung fertig ist.');break;}try{if(P)await P.disconnect();}catch(x){}conn=false;items=[];selMode=false;sel={};render();toast('Getrennt.');break;
     case 'fport':readCon();if(b.dataset.k==='custom')askPort('f');else{set.port=+b.dataset.k;saveSet();render();}break;
     case 'pport':{var ph=$('#phost');if(ph){set.host=ph.value.trim();}if(b.dataset.k==='custom')askPort('p');else{set.pport=+b.dataset.k;saveSet();render();}break;}
     case 'portok':{var v=parseInt(($('#portIn')||{}).value,10);if(!(v>0&&v<65536)){toast('Port zwischen 1 und 65535.');break;}if(b.dataset.k==='f')set.port=v;else set.pport=v;saveSet();closeSheet();render();break;}
-    case 'recent':{var r=set.recent[i];if(r){set.host=r.host;set.port=r.port;saveSet();render();connect();}break;}
+    case 'recent':set.host=b.dataset.h;set.port=+b.dataset.k;saveSet();render();connect();break;
+    case 'saveCon':saveConSheet(-1);break;
+    case 'conMenu':saveConSheet(i);break;
+    case 'conOk':conOk(i);break;
+    case 'conDel':set.consoles.splice(i,1);saveSet();closeSheet();render();toast('Entfernt.');break;
+    case 'useCon':useCon(i);break;
     case 'scan':scan();break;
     case 'probe':probe();break;
     case 'takeScan':{var f=scanRes&&scanRes.found[i];if(!f)break;set.host=f.host;if(f.ports.indexOf(1337)>=0)set.port=1337;else if(f.ports.indexOf(2121)>=0)set.port=2121;
-      var pp=f.ports.filter(function(p){return p>=9000;});if(pp.length)set.pport=pp[0];saveSet();render();toast('Übernommen: '+f.host);break;}
+      var pp=f.ports.filter(function(p){return p>=9000&&p!==9081;});if(pp.length)set.pport=pp[0];saveSet();render();toast('Übernommen: '+f.host);break;}
     case 'cd':openDir(b.dataset.p);break;
     case 'up':openDir(parent(cwd));break;
     case 'refresh':openDir(cwd);break;
     case 'fav':{var k=set.favs.indexOf(cwd);if(k>=0){set.favs.splice(k,1);toast('Nicht mehr gemerkt.');}else{set.favs.push(cwd);toast('Ordner gemerkt.');}saveSet();render();break;}
+    case 'sortMenu':sortMenu();break;
+    case 'sortBy':{var sk=b.dataset.k;if(set.sort.k===sk)set.sort.d=!set.sort.d;else{set.sort.k=sk;set.sort.d=sk!=='name';}saveSet();items=sortItems(items);closeSheet();render();break;}
+    case 'selStart':selMode=true;sel={};render();toast('Tippe auf Dateien und Ordner, um sie auszuwählen.',2500);break;
+    case 'selEnd':selMode=false;sel={};render();break;
+    case 'selTog':{var y=items[i];if(y){if(sel[y.name])delete sel[y.name];else sel[y.name]=1;render();}break;}
+    case 'selAll':{var all=selCount()===items.length;sel={};if(!all)items.forEach(function(x){sel[x.name]=1;});render();break;}
+    case 'selDl':downloadItems(items.filter(function(x){return sel[x.name];}));break;
+    case 'selDel':askDel(items.filter(function(x){return sel[x.name];}));break;
     case 'open':{var x=items[i];if(x){closeSheet();openDir(join(cwd,x.name));}break;}
     case 'fmenu':fmenu(i);break;
-    case 'dl':download(i);break;
-    case 'upload':upload();break;
+    case 'dl':{var z=items[i];if(z)downloadItems([z]);break;}
+    case 'backup':{var bk=items[i];if(bk)downloadItems([bk],'Sicherungen/'+bk.name+'_'+stamp(),'Sicherung „'+bk.name+'“');break;}
+    case 'edit':openEditor(i);break;
+    case 'editSave':editSave();break;
+    case 'editLocal':editLocal();break;
+    case 'viewImg':viewImg(i);break;
+    case 'upload':uploadMenu();break;
+    case 'upFiles':upFiles();break;
+    case 'upFolder':upFolder();break;
     case 'mkdir':askName('Neuer Ordner','Neuer Ordner','mkdirok');break;
     case 'mkdirok':doMkdir();break;
-    case 'ren':{var y=items[i];if(y)askName('Umbenennen',y.name,'renok',i);break;}
+    case 'ren':{var w=items[i];if(w)askName('Umbenennen',w.name,'renok',i);break;}
     case 'renok':doRename(i);break;
-    case 'del':askDel(i);break;
-    case 'delgo':doDel(i);break;
+    case 'del':{var q=items[i];if(q)askDel([q]);break;}
+    case 'delgo':doDel();break;
     case 'cancel':try{if(P)await P.cancel();}catch(x){}toast('Breche ab …');break;
     case 'addpay':addPay();break;
     case 'sendpay':sendPay(i);break;
-    case 'delpay':{var p=pays[i];if(!p)break;try{await P.deletePayload({name:p.name});}catch(x){}toast('Entfernt.');loadPays();break;}
+    case 'delpay':{var p=pays[i];if(!p)break;try{await P.deletePayload({name:p.name});}catch(x){}set.chain=set.chain.filter(function(n){return n!==p.name;});saveSet();toast('Entfernt.');loadPays();break;}
+    case 'chainMode':chainMode=!chainMode;render();break;
+    case 'chainTog':{var pc=pays[i];if(!pc)break;var ci=set.chain.indexOf(pc.name);if(ci>=0)set.chain.splice(ci,1);else set.chain.push(pc.name);saveSet();render();break;}
+    case 'chainPause':set.chainPause=+b.dataset.k;saveSet();render();break;
+    case 'chainClear':set.chain=[];saveSet();render();break;
+    case 'chainGo':chainMode=false;chainGo();break;
+    case 'chainStop':chainStop=true;break;
+    case 'shPay':shPay(false);break;
+    case 'shPaySend':shPay(true);break;
+    case 'shUp':shUp();break;
+    case 'klogStart':klogStart();break;
+    case 'klogStop':try{await P.klogStop();}catch(x){}klog.on=false;klog.lines.push('— gestoppt —');render();break;
+    case 'klogClear':klog.lines=[];drawLog(true);break;
+    case 'klogAuto':klog.auto=!klog.auto;b.style.color=klog.auto?'var(--accent)':'var(--muted)';toast(klog.auto?'Scrollt automatisch mit.':'Automatisches Mitscrollen aus.',2000);break;
+    case 'klogSave':klogSaveFile();break;
+    case 'klogCopy':klogCopy();break;
     case 'theme':set.theme=b.dataset.k;saveSet();applyTheme();settingsSheet();break;
+    case 'notif':try{await P.askNotify();toast('Falls nichts passiert: in den Android-Einstellungen bei Fox PS5 die Benachrichtigungen einschalten.',5000);}catch(x){}break;
     case 'clearHist':set.recent=[];set.favs=[];set.lastPath={};saveSet();toast('Verlauf geleert.');closeSheet();render();break;
     case 'upd':checkUpdate(true);break;
     case 'updgo':doUpdate();break;
@@ -631,8 +950,14 @@ document.addEventListener('click',async function(e){
 });
 
 /* ================= Start ================= */
-if(P){try{P.addListener('progress',onProgress);}catch(x){}}
-(function(){var t0=load('fp-tab','con');if(t0==='pay')tab='pay';})();
+if(P){
+  try{P.addListener('progress',onProgress);}catch(x){}
+  try{P.addListener('klog',onKlog);}catch(x){}
+  try{P.addListener('klogState',function(e){if(!klog.on)return;klog.on=false;klog.lines.push('— '+((e&&e.error)||'beendet')+' —');if(tab==='log')render();});}catch(x){}
+  try{P.addListener('shared',function(e){takeShared(e&&e.files);});}catch(x){}
+  P.getShared().then(function(r){if(r&&r.files&&r.files.length)setTimeout(function(){takeShared(r.files);},1000);}).catch(function(){});
+}
+(function(){var t0=load('fp-tab','con');if(t0==='pay'||t0==='log')tab=t0;})();
 go(tab);
 setTimeout(function(){$('#splash').classList.add('hide');},900);
 if(isNative()&&set.autoUpd){

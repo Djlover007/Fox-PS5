@@ -23,7 +23,7 @@ const pkg = (fs.readFileSync(generated, 'utf8').match(/^\s*package\s+([\w.]+)\s*
 if (!pkg) fail('Paketname nicht lesbar');
 console.log('Android-Paket: ' + pkg);
 
-for (const f of ['MainActivity.java', 'PS5Plugin.java', 'UpdatePlugin.java']) {
+for (const f of ['MainActivity.java', 'PS5Plugin.java', 'TransferService.java', 'UpdatePlugin.java']) {
   const src = fs.readFileSync(f, 'utf8').replace(/^\s*package\s+[\w.]+\s*;/m, 'package ' + pkg + ';');
   fs.writeFileSync(path.join(dir, f), src);
   console.log('kopiert: ' + f);
@@ -36,6 +36,10 @@ const perms = [
   '<uses-permission android:name="android.permission.INTERNET" />',
   '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
   '<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />',
+  '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />',
+  '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
   '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
   '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />'
 ];
@@ -43,6 +47,34 @@ const missing = perms.filter(p => !xml.includes(p.match(/android:name="([^"]+)"/
 if (missing.length) xml = xml.replace('</manifest>', missing.map(p => '    ' + p + '\n').join('') + '</manifest>');
 xml = xml.replace(/(<activity[^>]*?android:name="\.MainActivity"[^>]*?)android:launchMode="[^"]*"/, '$1android:launchMode="singleTask"');
 if (!/android:launchMode="singleTask"/.test(xml)) xml = xml.replace(/(<activity[^>]*?android:name="\.MainActivity")/, '$1\n            android:launchMode="singleTask"');
+// "Teilen an Fox PS5" (Dateien und Payloads) und "Oeffnen mit Fox PS5" fuer .elf/.bin
+if (!xml.includes('android.intent.action.SEND')) {
+  const xml2 = xml.replace(/(<activity[^>]*?android:name="\.MainActivity"[\s\S]*?)(<\/activity>)/,
+    '$1    <intent-filter>\n' +
+    '                <action android:name="android.intent.action.SEND" />\n' +
+    '                <action android:name="android.intent.action.SEND_MULTIPLE" />\n' +
+    '                <category android:name="android.intent.category.DEFAULT" />\n' +
+    '                <data android:mimeType="*/*" />\n' +
+    '            </intent-filter>\n' +
+    '            <intent-filter>\n' +
+    '                <action android:name="android.intent.action.VIEW" />\n' +
+    '                <category android:name="android.intent.category.DEFAULT" />\n' +
+    '                <data android:scheme="content" />\n' +
+    '                <data android:scheme="file" />\n' +
+    '                <data android:mimeType="application/octet-stream" />\n' +
+    '                <data android:mimeType="application/x-elf" />\n' +
+    '                <data android:mimeType="application/x-executable" />\n' +
+    '                <data android:mimeType="application/x-sharedlib" />\n' +
+    '            </intent-filter>\n        $2');
+  if (xml2 === xml) fail('MainActivity im Manifest nicht gefunden');
+  xml = xml2;
+  console.log('Teilen-Ziel eingetragen');
+}
+if (!xml.includes('TransferService')) {
+  xml = xml.replace('</application>',
+    '    <service android:name=".TransferService" android:exported="false" android:foregroundServiceType="dataSync" />\n    </application>');
+  console.log('Hintergrund-Dienst eingetragen');
+}
 if (!xml.includes('foxupdate')) {
   xml = xml.replace('</application>',
     '    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.foxupdate" android:exported="false" android:grantUriPermissions="true">\n' +
@@ -89,7 +121,8 @@ if (bn) {
 if (!g.includes('commons-net')) {
   const g2 = g.replace(/^dependencies\s*\{\s*\n/m,
     'dependencies {\n' +
-    "    implementation 'commons-net:commons-net:3.6'\n");
+    "    implementation 'commons-net:commons-net:3.6'\n" +
+    "    implementation 'androidx.documentfile:documentfile:1.0.1'\n");
   if (g2 === g) fail('dependencies { } in build.gradle nicht gefunden');
   g = g2;
   console.log('FTP-Bibliothek eingetragen');
