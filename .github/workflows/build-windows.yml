@@ -1,0 +1,52 @@
+name: Windows-EXE bauen
+
+on:
+  push:
+    branches: [main]
+    paths: ["windows/**", "index.html", ".github/workflows/build-windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Oberfläche und Version übernehmen
+        shell: bash
+        run: |
+          mkdir -p windows/app
+          cp index.html windows/app/index.html
+          cd windows && npm pkg set version=1.0.${{ github.run_number }}
+
+      - name: Abhängigkeiten installieren
+        working-directory: windows
+        run: npm install --no-audit --no-fund
+
+      - name: Kurztest (Technik lädt)
+        working-directory: windows
+        run: node -e "const {createBackend}=require('./backend');const b=createBackend({emit(){},dialogs:{},downloadsDir:require('os').tmpdir(),dataDir:require('os').tmpdir()});if(typeof b.download!=='function')process.exit(1);console.log('ok')"
+
+      - name: EXE bauen
+        working-directory: windows
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win portable --publish never
+
+      - name: Release veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: win-build-${{ github.run_number }}
+          name: Fox PS5 für Windows ${{ github.run_number }}
+          prerelease: true
+          body: |
+            Fox PS5 für Windows – einfach FoxPS5.exe herunterladen und starten (keine Installation nötig).
+            Falls Windows warnt: „Weitere Informationen“ › „Trotzdem ausführen“.
+          files: windows/dist/FoxPS5.exe
