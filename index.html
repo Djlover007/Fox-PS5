@@ -187,6 +187,26 @@ details[open] summary{margin-bottom:10px}
 .logbox .e{color:#ff7a6e}
 .logbox .w{color:#f3c04f}
 .logbox mark{background:#ff7a1a;color:#000}
+.qrow{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.qrow span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qrow .ib{width:32px;height:32px}
+.clipbar{display:flex;align-items:center;gap:8px;background:var(--surface);border:2px dashed var(--accent);border-radius:16px;padding:8px 8px 8px 14px}
+.clipbar b{flex:1;font-size:14px}
+.hrow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.hrow:last-child{border-bottom:0}
+.hrow .k{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--surface2);font-weight:800;flex:none}
+.hrow .k.bad{background:rgba(229,72,77,.15);color:var(--bad)}
+.hrow .tx{flex:1;min-width:0}
+.hrow .tx b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}
+.hrow .tx small{color:var(--muted);font-size:12.5px}
+.warn{background:rgba(229,72,77,.12);border:1.5px solid var(--bad);border-radius:14px;padding:12px;color:var(--fg);font-size:14px}
+.sres{display:flex;flex-direction:column;max-height:50vh;overflow:auto;border-radius:14px;background:var(--surface2)}
+.sres button{border:0;background:none;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.sres button small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sres button b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.sres .tx{flex:1;min-width:0}
+.swrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.swrow small{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -258,7 +278,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function ic(n){return '<svg class="i"><use href="#i-'+n+'"/></svg>';}
 function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
-var set=Object.assign({host:'',port:1337,user:'',pass:'',pport:9021,kport:9081,theme:'auto',autoUpd:true,recent:[],favs:[],lastPath:{},consoles:[],sort:{k:'name',d:false},chain:[],chainPause:5,askedN:false},load('fp-set',{}));
+var set=Object.assign({host:'',port:1337,user:'',pass:'',pport:9021,kport:9081,theme:'auto',autoUpd:true,recent:[],favs:[],lastPath:{},consoles:[],sort:{k:'name',d:false},chain:[],chainPause:5,askedN:false,par:3,hist:[],syncs:[],auto:{on:false,bg:false},klogAlarm:true,klogBg:false},load('fp-set',{}));
 function saveSet(){save('fp-set',set);}
 var tT;function toast(m,ms){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(function(){t.classList.remove('on');},ms||3800);}
 function isNative(){try{return !!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());}catch(e){return false;}}
@@ -290,7 +310,9 @@ var PAY_PORTS=[[9021,'elfldr'],[9027,'etaHEN'],[9020,'BIN-Loader']];
 var TEXT_EXT=/\.(txt|ini|cfg|conf|json|xml|log|md|lua|js|sh|yml|yaml|csv|sfo\.json|toml|html?)$/i;
 var IMG_EXT=/\.(png|jpe?g|gif|webp|bmp)$/i;
 var tab='con', conn=false, cwd='/', items=[], loading=false, listErr='', xfer=null, filter='', scanning=false, scanRes=null, probeRes=null, pays=[], connecting=false;
-var selMode=false, sel={}, chainMode=false, chainRun=null;
+var selMode=false, sel={}, chainMode=false, chainRun=null, queue=[], clip=null, hits=[], watchText='';
+var PROT=['/system','/system_ex','/system_data','/system_tmp','/preinst','/preinst2','/update','/eap_vsh','/vtmp','/dev','/proc','/mnt/sandbox','/user/system'];
+function isProt(p){var d=p.split('/').filter(Boolean).length;return d<=1||PROT.some(function(x){return p===x||p.indexOf(x+'/')===0;});}
 var klog={on:false,lines:[],filter:'',auto:true,starting:false};
 
 function setStat(){var s=$('#stat');s.innerHTML=conn?'<i class="dot on"></i>Verbunden · '+esc(consoleName(set.host,set.port)||set.host):'<i class="dot"></i>Nicht verbunden';}
@@ -365,7 +387,7 @@ function viewFiles(){
   }
   if(selMode){
     var n=selCount();
-    h+='<div class="selbar"><b>'+n+' ausgewählt</b><button class="btn sm" data-act="selAll">Alle</button><button class="btn sm" data-act="selDl"'+(n?'':' disabled')+'>'+ic('down')+'Laden</button><button class="btn sm" data-act="selDel"'+(n?'':' disabled')+'>'+ic('trash')+'</button><button class="ib" data-act="selEnd" aria-label="Auswahl beenden">'+ic('x')+'</button></div>';
+    h+='<div class="selbar"><b>'+n+' ausgewählt</b><button class="btn sm" data-act="selAll">Alle</button><button class="btn sm" data-act="selActs"'+(n?'':' disabled')+'>'+ic('dots')+'Aktionen</button><button class="ib" data-act="selEnd" aria-label="Auswahl beenden">'+ic('x')+'</button></div>';
   }else{
     var fav=set.favs.indexOf(cwd)>=0;
     h+='<div class="chips scroll">'+QUICK.map(function(q){return '<button class="chip" data-act="cd" data-p="'+q[0]+'" aria-pressed="'+(cwd===q[0])+'">'+q[1]+'</button>';}).join('')+
@@ -373,13 +395,14 @@ function viewFiles(){
     h+=crumbs();
     h+='<div class="tools"><button class="ib" data-act="up" aria-label="Ordner hoch"'+(cwd==='/'?' disabled':'')+'>'+ic('up')+'</button>'+
       '<button class="ib star'+(fav?' on':'')+'" data-act="fav" aria-label="Ordner merken">'+ic('star')+'</button>'+
-      '<button class="ib" data-act="sortMenu" aria-label="Sortieren">'+ic('sort')+'</button>'+
       '<button class="ib" data-act="selStart" aria-label="Auswählen">'+ic('select')+'</button>'+
+      '<button class="ib" data-act="more" aria-label="Mehr">'+ic('dots')+'</button>'+
       '<span class="grow"></span>'+
-      '<button class="btn sm" data-act="mkdir">'+ic('newdir')+'Ordner</button>'+
+      '<button class="ib" data-act="mkdir" aria-label="Neuer Ordner">'+ic('newdir')+'</button>'+
       '<button class="btn sm pri" data-act="upload">'+ic('upload')+'Hoch</button>'+
       '<button class="ib" data-act="refresh" aria-label="Aktualisieren">'+ic('refresh')+'</button></div>';
   }
+  if(clip&&!selMode)h+='<div class="clipbar"><b>'+(clip.op==='mv'?'Verschieben: ':'Kopieren: ')+(clip.items.length>1?clip.items.length+' Einträge':esc(clip.items[0].name))+'</b><button class="btn sm pri" data-act="paste">Hier einfügen</button><button class="ib" data-act="clipX" aria-label="Abbrechen">'+ic('x')+'</button></div>';
   if(xfer)h+=xferBox();
   if(items.length>12||filter)h+='<input type="text" id="filter" placeholder="In diesem Ordner filtern …" value="'+esc(filter)+'" autocomplete="off">';
   if(loading)h+='<div class="empty"><span class="spin"></span>Lade Ordner …</div>';
@@ -404,23 +427,30 @@ function viewFiles(){
 }
 function xferBox(){
   var p=xfer.total?Math.min(100,Math.round(xfer.done/xfer.total*100)):0,sec=(Date.now()-xfer.t0)/1000,sp=sec>0.5?xfer.done/sec:0;
-  return '<div class="xf" id="xf"><div class="top"><b id="xfN">'+(xfer.kind==='up'?'↑ ':'↓ ')+esc(xfer.cur||xfer.name)+'</b><button class="btn sm" data-act="cancel">Abbrechen</button></div>'+
-    '<div class="prog"><i id="xfB" style="width:'+p+'%"></i></div><small id="xfT">'+xText(p,sp)+'</small><small>Läuft auch im Hintergrund weiter – du kannst das Display ausmachen.</small></div>';
+  var arrow={up:'↑ ',down:'↓ ',cp:'⧉ ',sync:'⇄ '}[xfer.kind]||'';
+  var h='<div class="xf" id="xf"><div class="top"><b id="xfN">'+arrow+esc(xfer.cur||xfer.name)+'</b><button class="btn sm" data-act="cancel">Abbrechen</button></div>'+
+    '<div class="prog"><i id="xfB" style="width:'+p+'%"></i></div><small id="xfT">'+xText(p,sp)+'</small>';
+  if(queue.length){
+    h+='<small><b>Danach in der Warteschlange:</b></small>'+queue.map(function(j,i){return '<div class="qrow"><span>'+(i+1)+'. '+esc(j.label)+'</span><button class="ib" data-act="qDel" data-i="'+i+'" aria-label="Entfernen">'+ic('x')+'</button></div>';}).join('')+
+      '<button class="btn sm" data-act="qClear" style="align-self:flex-start">Warteschlange leeren</button>';
+  }
+  return h+'<small>Läuft auch im Hintergrund weiter – du kannst weiter blättern oder das Display ausmachen.</small></div>';
 }
 function xText(p,sp){
   if(xfer.retry)return '<span class="retry">Verbindung weg – neuer Versuch '+xfer.retry+'/6 … macht danach an der gleichen Stelle weiter</span>';
   var t=mb(xfer.done)+(xfer.total?' von '+mb(xfer.total)+' · '+p+' %':'');
-  if(xfer.count>1)t+=' · Datei '+Math.min(xfer.index+1,xfer.count)+'/'+xfer.count;
+  if(xfer.count>1)t+=' · '+(xfer.finished||0)+'/'+xfer.count+' fertig';
   if(sp)t+=' · '+mb(sp)+'/s';
-  if(sp&&xfer.total>xfer.done){var r=Math.round((xfer.total-xfer.done)/sp);t+=' · noch '+(r>=60?Math.floor(r/60)+' Min ':'')+(r%60)+' s';}
+  if(sp&&xfer.total>xfer.done){var r=Math.round((xfer.total-xfer.done)/sp);t+=' · noch '+(r>=3600?Math.floor(r/3600)+' Std ':'')+(r>=60?Math.floor(r%3600/60)+' Min ':'')+(r<3600?(r%60)+' s':'');}
   return t;
 }
 function onProgress(e){
   if(!xfer||!e)return;
-  if(e.retry>0)xfer.retry=e.retry;else{if(xfer.retry){xfer.retry=0;}xfer.done=e.done||0;}
-  if(e.total)xfer.total=e.total;xfer.index=e.index||0;xfer.count=e.count||1;if(e.name)xfer.cur=e.name;
+  if(e.retry>0)xfer.retry=e.retry;else{xfer.retry=0;xfer.done=e.done||0;}
+  if(e.total)xfer.total=e.total;xfer.finished=e.finished||0;xfer.count=e.count||1;if(e.name)xfer.cur=e.name;
   var p=xfer.total?Math.min(100,Math.round(xfer.done/xfer.total*100)):0,sec=(Date.now()-xfer.t0)/1000,sp=sec>0.5?xfer.done/sec:0;
-  var b=$('#xfB'),t=$('#xfT'),n=$('#xfN');if(b)b.style.width=p+'%';if(t)t.innerHTML=xText(p,sp);if(n&&e.name)n.textContent=(xfer.kind==='up'?'↑ ':'↓ ')+e.name;
+  var b=$('#xfB'),t=$('#xfT'),n=$('#xfN');if(b)b.style.width=p+'%';if(t)t.innerHTML=xText(p,sp);
+  if(n&&e.name)n.textContent=({up:'↑ ',down:'↓ ',cp:'⧉ ',sync:'⇄ '}[xfer.kind]||'')+e.name;
 }
 
 function viewPay(){
@@ -446,6 +476,11 @@ function viewPay(){
         '<button class="ib" data-act="delpay" data-i="'+i+'" aria-label="Entfernen">'+ic('trash')+'</button></div>';
     });
   }
+  if(pays.length){
+    h+='<div class="box"><div class="swrow"><div><b>Autostart</b><br><small>Sendet die Kette automatisch, sobald die PS5 (Loader-Port '+set.pport+') auftaucht</small></div><input type="checkbox" class="sw" id="aOn"'+(set.auto.on?' checked':'')+' aria-label="Autostart"></div>'+
+      '<div class="swrow"><div><b>Auch im Hintergrund</b><br><small>Wacht weiter, wenn die App zu ist (mit Dauer-Benachrichtigung)</small></div><input type="checkbox" class="sw" id="aBg"'+(set.auto.bg?' checked':'')+' aria-label="Autostart im Hintergrund"></div>'+
+      (set.auto.on?'<small class="hint" id="wstat">'+esc(watchText||'Startet …')+'</small>':'')+'</div>';
+  }
   h+='<div class="box"><b>Gut zu wissen</b><small class="hint">Der Payload-Loader muss auf der PS5 schon laufen: <b>elfldr</b> hört auf Port 9021, der ELF-Loader von <b>etaHEN</b> je nach Version auf 9027 oder 9021. Mit einer Kette schickst du z. B. erst kstuff und danach ftpsrv mit einem Tipp.</small></div>';
   return h+'</div>';
 }
@@ -454,7 +489,9 @@ function viewLog(){
   return '<div class="view"><div class="box"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Systemprotokoll</h2>'+
     (klog.on?'<button class="btn sm" data-act="klogStop">'+ic('stop')+'Stopp</button>':'<button class="btn sm pri" data-act="klogStart"'+(klog.starting?' disabled':'')+'>'+(klog.starting?'<span class="spin"></span>':ic('play'))+'Start</button>')+'</div>'+
     '<div class="f2"><input type="text" id="khost" inputmode="decimal" placeholder="IP der PS5" value="'+esc(set.host)+'" autocomplete="off"><input type="text" id="kport" inputmode="numeric" placeholder="Port" value="'+set.kport+'"></div>'+
-    '<small class="hint">etaHEN schickt sein Protokoll (klog) auf Port 9081. Hilfreich, wenn ein Payload oder Spiel abstürzt.</small></div>'+
+    '<small class="hint">etaHEN schickt sein Protokoll (klog) auf Port 9081. Hilfreich, wenn ein Payload oder Spiel abstürzt.</small>'+
+    '<div class="swrow"><div><b>Bei Fehlern benachrichtigen</b><br><small>Meldet „error“, „panic“, „crash“ …</small></div><input type="checkbox" class="sw" id="kAlarm"'+(set.klogAlarm?' checked':'')+' aria-label="Bei Fehlern benachrichtigen"></div>'+
+    '<div class="swrow"><div><b>Im Hintergrund weiterlesen</b><br><small>Auch wenn die App zu ist (mit Dauer-Benachrichtigung)</small></div><input type="checkbox" class="sw" id="kBg"'+(set.klogBg?' checked':'')+' aria-label="Im Hintergrund weiterlesen"></div></div>'+
     '<div class="tools"><input type="text" id="kfilter" placeholder="Filtern, z. B. error" value="'+esc(klog.filter)+'" autocomplete="off" style="flex:1"><button class="ib" data-act="klogAuto" aria-label="Automatisch mitscrollen" style="color:'+(klog.auto?'var(--accent)':'var(--muted)')+'">'+ic('down')+'</button></div>'+
     '<pre class="logbox" id="logbox"></pre>'+
     '<div class="row"><small class="hint" id="kcount" style="flex:1"></small><button class="btn sm" data-act="klogCopy">'+ic('copy')+'Kopieren</button><button class="btn sm" data-act="klogSave">'+ic('save')+'Speichern</button><button class="btn sm" data-act="klogClear">'+ic('trash')+'</button></div></div>';
@@ -502,6 +539,7 @@ async function connect(){
     set.recent=[{host:set.host,port:set.port}].concat(set.recent.filter(function(x){return !(x.host===set.host&&x.port===set.port);})).slice(0,5);
     saveSet();
     toast('Verbunden mit '+(consoleName(set.host,set.port)||set.host)+(r&&r.system?' ('+r.system+')':''));
+    if(set.auto.on)applyWatch();
     cwd=set.lastPath[set.host]||'/';connecting=false;selMode=false;sel={};go('files');openDir(cwd,true);
   }catch(e){conn=false;connecting=false;render();showErr('Verbindung fehlgeschlagen',e);}
 }
@@ -521,7 +559,6 @@ function sortItems(a){
 }
 async function openDir(path,first){
   if(!P)return;
-  if(xfer){toast('Warte, bis die Übertragung fertig ist.');return;}
   loading=true;listErr='';if(path!==cwd){filter='';sel={};}cwd=path;if(tab==='files')render();
   try{
     var r=await P.list({path:path});
@@ -548,37 +585,58 @@ function fmenu(i){
     (!d&&isText(x)?'<button class="btn wide" data-act="edit" data-i="'+i+'">'+ic('edit')+'Ansehen / bearbeiten</button>':'')+
     '<button class="btn pri wide" data-act="dl" data-i="'+i+'">'+ic('down')+(d?'Ganzen Ordner aufs Handy laden':'Aufs Handy laden')+'</button>'+
     (d?'<button class="btn wide" data-act="backup" data-i="'+i+'">'+ic('backup')+'Als Sicherung mit Datum laden</button>':'')+
+    (d?'<button class="btn wide" data-act="duItem" data-i="'+i+'">'+ic('search')+'Größe berechnen</button>':'')+
+    '<div class="row"><button class="btn" style="flex:1" data-act="clipOne" data-k="cp" data-i="'+i+'">'+ic('copy')+'Kopieren</button><button class="btn" style="flex:1" data-act="clipOne" data-k="mv" data-i="'+i+'">'+ic('folder')+'Verschieben</button></div>'+
     '<button class="btn wide" data-act="ren" data-i="'+i+'">'+ic('edit')+'Umbenennen</button>'+
     '<button class="btn wide" data-act="del" data-i="'+i+'" style="color:var(--bad)">'+ic('trash')+'Löschen</button>');
 }
 function askNotifyOnce(){if(P&&!set.askedN){set.askedN=true;saveSet();try{P.askNotify();}catch(e){}}}
-async function downloadItems(list,dest,label){
+var KIND_ERR={down:'Herunterladen fehlgeschlagen',up:'Hochladen fehlgeschlagen',cp:'Kopieren fehlgeschlagen',sync:'Abgleich fehlgeschlagen'};
+function enqueue(job){
+  askNotifyOnce();queue.push(job);
+  if(!xfer)nextJob();else{toast('In die Warteschlange gestellt ('+queue.length+').');render();}
+}
+async function nextJob(){
+  var job=queue.shift();if(!job){xfer=null;render();return;}
+  xfer={kind:job.kind,name:job.label,total:job.total||0,done:0,t0:Date.now(),finished:0,count:job.count||1,retry:0};render();
+  var ok=true,m='',r=null;
+  try{r=await job.run();}catch(e){ok=false;m=errText(e);}
+  var failed=(r&&r.failed)||[];
+  addHist({t:Date.now(),kind:job.kind,label:job.label,ok:ok&&!failed.length,bytes:(r&&r.bytes)||(xfer?xfer.done:0),count:(r&&r.count)||0,msg:ok?(failed.length?failed.length+' Fehler':(r&&r.skipped!=null?r.skipped+' unverändert':'')):(/Abgebrochen/.test(m)?'Abgebrochen':m)});
+  xfer=null;
+  if(ok){try{if(job.done)job.done(r);}catch(x){}if(failed.length)failedSheet(job.label,failed);}
+  else if(/Abgebrochen/.test(m))toast('Abgebrochen.');
+  else showErr(KIND_ERR[job.kind]||'Fehlgeschlagen',m);
+  if(conn&&job.dir&&job.dir===cwd&&tab==='files')openDir(cwd);
+  if(queue.length)nextJob();else render();
+}
+function failedSheet(label,failed){
+  openSheet('<h3>Nicht alles hat geklappt</h3><div class="srow"><b>'+esc(label)+'</b><small>'+failed.length+' Datei'+(failed.length>1?'en':'')+' mit Fehler:</small></div><div class="sres">'+failed.slice(0,60).map(function(f){return '<button><span class="tx"><small style="white-space:normal;color:var(--fg)">'+esc(f)+'</small></span></button>';}).join('')+'</div><button class="btn wide" data-act="close">OK</button>');
+}
+function addHist(h){set.hist.unshift(h);if(set.hist.length>60)set.hist.length=60;saveSet();}
+function downloadItems(list,dest,label){
   if(!list.length||!needP())return;closeSheet();
-  if(xfer){toast('Es läuft schon eine Übertragung.');return;}
-  askNotifyOnce();
+  var base=cwd,its=list.map(function(x){return {path:x.path||join(base,x.name),dir:!!x.dir,link:!!x.link,size:x.size||0};});
   var total=list.every(function(x){return !(x.dir||x.link);})?list.reduce(function(s,x){return s+(x.size||0);},0):0;
-  xfer={kind:'down',name:label||(list.length>1?list.length+' Einträge':list[0].name),total:total,done:0,t0:Date.now(),index:0,count:1,retry:0};render();
-  try{
-    var r=await P.download({items:list.map(function(x){return {path:join(cwd,x.name),dir:!!x.dir,link:!!x.link,size:x.size||0};}),dest:dest||'',id:'dl'});
-    xfer=null;if(selMode){selMode=false;sel={};}render();
-    toast((r.count>1?r.count+' Dateien ('+mb(r.bytes)+')':list[0].name)+' gespeichert in '+r.where,5500);
-  }catch(e){var m=errText(e);xfer=null;render();if(/Abgebrochen/.test(m))toast('Abgebrochen.');else showErr('Herunterladen fehlgeschlagen',e);}
+  var lb=label||(list.length>1?list.length+' Einträge aus '+base:list[0].name);
+  if(selMode){selMode=false;sel={};}
+  enqueue({kind:'down',label:lb,total:total,count:list.length,run:function(){return P.download({items:its,dest:dest||'',id:'dl',par:set.par});},
+    done:function(r){toast((r.count>1?r.count+' Dateien ('+mb(r.bytes)+')':lb)+' gespeichert in '+r.where,5500);}});
 }
 function uploadMenu(){
   openSheet('<h3>Auf die PS5 laden</h3><div class="srow"><small>Ziel: '+esc(cwd)+'</small></div>'+
     '<button class="btn pri wide" data-act="upFiles">'+ic('file')+'Dateien auswählen</button>'+
     '<button class="btn wide" data-act="upFolder">'+ic('folder')+'Ganzen Ordner auswählen</button>');
 }
-async function uploadFiles(files,label,dir){
-  if(!files.length)return;
-  if(xfer){toast('Es läuft schon eine Übertragung.');return;}
-  askNotifyOnce();
-  var total=files.reduce(function(s,f){return s+(f.size||0);},0);
-  xfer={kind:'up',name:label||(files.length>1?files.length+' Dateien':files[0].name),total:total,done:0,t0:Date.now(),index:0,count:files.length,retry:0};render();
-  try{
-    await P.upload({dir:dir||cwd,files:files,id:'up'});
-    xfer=null;toast(files.length+(files.length>1?' Dateien':' Datei')+' auf die PS5 geladen.');if(conn)openDir(cwd);
-  }catch(e){var m=errText(e);xfer=null;render();if(/Abgebrochen/.test(m)){toast('Abgebrochen.');openDir(cwd);}else showErr('Hochladen fehlgeschlagen',e);}
+function uploadFiles(files,label,dir){
+  if(!files.length||!needP())return;
+  var d=dir||cwd;
+  protGuard([d+'/x'],'hochladen',function(){
+    var total=files.reduce(function(s,f){return s+(f.size||0);},0);
+    var lb=label||(files.length>1?files.length+' Dateien':files[0].name)+' → '+d;
+    enqueue({kind:'up',label:lb,total:total,count:files.length,dir:d,run:function(){return P.upload({dir:d,files:files,id:'up',par:set.par});},
+      done:function(r){toast(r.count+(r.count===1?' Datei':' Dateien')+' auf die PS5 geladen.');}});
+  });
 }
 async function upFiles(){
   closeSheet();if(!needP())return;
@@ -603,22 +661,35 @@ async function doMkdir(){
 async function doRename(i){
   var x=items[i];var n=($('#nm')||{}).value;n=(n||'').trim();if(!x)return;if(badName(n)){toast('Ungültiger Name.');return;}
   closeSheet();if(n===x.name)return;
-  try{await P.rename({from:join(cwd,x.name),to:join(cwd,n)});toast('Umbenannt.');openDir(cwd);}catch(e){showErr('Umbenennen fehlgeschlagen',e);}
+  protGuard([join(cwd,x.name)],'umbenennen',async function(){
+    try{await P.rename({from:join(cwd,x.name),to:join(cwd,n)});toast('Umbenannt.');openDir(cwd);}catch(e){showErr('Umbenennen fehlgeschlagen',e);}
+  });
 }
+function protGuard(paths,what,cb){
+  var bad=paths.filter(isProt);
+  if(!bad.length){cb();return;}
+  pendingProt=cb;
+  openSheet('<h3>Achtung: Systembereich</h3><div class="warn"><b>Du willst im Systembereich der PS5 '+esc(what)+'.</b><br>Das kann die Konsole unbrauchbar machen, bis sie neu installiert wird.<br><small>'+bad.slice(0,5).map(function(p){return esc(p.replace(/\/x$/,''));}).join('<br>')+'</small></div>'+
+    '<button class="btn wide" data-act="protGo" style="background:var(--bad);color:#fff">Ich weiß, was ich tue – trotzdem '+esc(what)+'</button><button class="btn pri wide" data-act="close">Abbrechen</button>');
+}
+var pendingProt=null;
 function askDel(list){
-  if(!list.length)return;var dirs=list.some(function(x){return x.dir;});
-  openSheet('<h3>Wirklich löschen?</h3><div class="srow"><b>'+(list.length>1?list.length+' Einträge':esc(list[0].name))+'</b>'+(list.length>1?'<small>'+list.slice(0,6).map(function(x){return esc(x.name);}).join(', ')+(list.length>6?' …':'')+'</small>':'')+
-    '<small>'+(dirs?'Ordner werden mit allem Inhalt auf der PS5 gelöscht. ':'')+'Das lässt sich nicht rückgängig machen.</small></div>'+
-    '<button class="btn wide" data-act="delgo" style="background:var(--bad);color:#fff">'+ic('trash')+'Löschen</button><button class="btn wide" data-act="close">Abbrechen</button>');
-  pendingDel=list;
+  if(!list.length)return;
+  protGuard(list.map(function(x){return x.path||join(cwd,x.name);}),'löschen',function(){
+    var dirs=list.some(function(x){return x.dir;});
+    openSheet('<h3>Wirklich löschen?</h3><div class="srow"><b>'+(list.length>1?list.length+' Einträge':esc(list[0].name))+'</b>'+(list.length>1?'<small>'+list.slice(0,6).map(function(x){return esc(x.name);}).join(', ')+(list.length>6?' …':'')+'</small>':'')+
+      '<small>'+(dirs?'Ordner werden mit allem Inhalt auf der PS5 gelöscht. ':'')+'Das lässt sich nicht rückgängig machen.</small></div>'+
+      '<button class="btn wide" data-act="delgo" style="background:var(--bad);color:#fff">'+ic('trash')+'Löschen</button><button class="btn wide" data-act="close">Abbrechen</button>');
+    pendingDel=list;
+  });
 }
 var pendingDel=[];
 async function doDel(){
   var list=pendingDel;pendingDel=[];if(!list.length)return;
   for(var k=0;k<list.length;k++){
-    var x=list[k];
+    var x=list[k];if(!x.path)x.path=join(cwd,x.name);
     openSheet('<h3>Lösche …</h3><div class="srow"><b><span class="spin"></span> '+esc(x.name)+'</b><small>'+(list.length>1?(k+1)+' von '+list.length+' · ':'')+'Bei großen Ordnern dauert das etwas.</small></div>');
-    try{await P.remove({path:join(cwd,x.name),dir:!!x.dir});}
+    try{await P.remove({path:x.path,dir:!!x.dir});}
     catch(e){closeSheet();showErr('Löschen fehlgeschlagen',e);openDir(cwd);return;}
   }
   closeSheet();toast(list.length>1?list.length+' Einträge gelöscht.':'Gelöscht.');selMode=false;sel={};openDir(cwd);
@@ -642,11 +713,14 @@ async function openEditor(i){
 async function editSave(){
   if(!editCur)return;var t=($('#edtxt')||{}).value;if(t==null)return;
   if(t===editCur.orig){toast('Nichts geändert.');return;}
-  try{
-    await P.writeFile({path:editCur.path+'.bak',data:textToB64(editCur.orig)});
-    await P.writeFile({path:editCur.path,data:textToB64(t)});
-    editCur.orig=t;toast('Gespeichert. Sicherung: '+editCur.name+'.bak',4500);closeSheet();openDir(cwd);
-  }catch(e){showErr('Speichern fehlgeschlagen',e);}
+  var go=async function(){
+    try{
+      await P.writeFile({path:editCur.path+'.bak',data:textToB64(editCur.orig)});
+      await P.writeFile({path:editCur.path,data:textToB64(t)});
+      editCur.orig=t;toast('Gespeichert. Sicherung: '+editCur.name+'.bak',4500);closeSheet();openDir(cwd);
+    }catch(e){showErr('Speichern fehlgeschlagen',e);}
+  };
+  if(isProt(editCur.path)){var keep=t;protGuard([editCur.path],'eine Datei ändern',function(){t=keep;go();});}else go();
 }
 async function editLocal(){
   if(!editCur)return;var t=($('#edtxt')||{}).value||'';
@@ -767,7 +841,7 @@ async function klogStart(){
   var h=$('#khost'),p=$('#kport');if(h)set.host=h.value.trim();if(p){var v=parseInt(p.value,10);if(v>0&&v<65536)set.kport=v;}saveSet();
   if(!validIp(set.host)){toast('Bitte eine gültige IP eingeben.');return;}
   klog.starting=true;render();
-  try{await P.klogStart({host:set.host,port:set.kport});klog.on=true;klog.lines.push('— verbunden mit '+set.host+':'+set.kport+' · '+dateDE(Date.now())+' —');}
+  try{await P.klogStart({host:set.host,port:set.kport,alarm:!!set.klogAlarm,bg:!!set.klogBg});klog.on=true;klog.lines.push('— verbunden mit '+set.host+':'+set.kport+' · '+dateDE(Date.now())+' —');}
   catch(e){showErr('Protokoll nicht erreichbar',e);}
   klog.starting=false;if(tab==='log')render();
 }
@@ -779,6 +853,157 @@ async function klogCopy(){
   var t=visLines().join('\n');if(!t){toast('Nichts zu kopieren.');return;}
   try{await navigator.clipboard.writeText(t);toast('Kopiert ('+visLines().length+' Zeilen).');}
   catch(e){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Kopiert.');}catch(x){toast('Kopieren ging nicht.');}ta.remove();}
+}
+
+/* ================= Mehr-Menü, Kopieren/Verschieben, Suche, Größe ================= */
+function moreMenu(){
+  openSheet('<h3>'+esc(cwd)+'</h3>'+
+    '<button class="btn wide" data-act="sortMenu">'+ic('sort')+'Sortieren ('+SORTS[set.sort.k]+')</button>'+
+    '<button class="btn wide" data-act="searchSheet">'+ic('search')+'In allen Unterordnern suchen</button>'+
+    '<button class="btn wide" data-act="duHere">'+ic('folder')+'Größe dieses Ordners</button>'+
+    (cwd!=='/'?'<button class="btn wide" data-act="backupHere">'+ic('backup')+'Diesen Ordner als Sicherung laden</button>':'')+
+    '<button class="btn wide" data-act="syncSheet">'+ic('refresh')+'Abgleich mit Handy-Ordner</button>'+
+    '<button class="btn wide" data-act="histSheet">'+ic('log')+'Verlauf der Übertragungen</button>');
+}
+function selList(){return items.filter(function(x){return sel[x.name];}).map(function(x){return {name:x.name,dir:!!x.dir,link:!!x.link,size:x.size||0,path:join(cwd,x.name)};});}
+function selActs(){
+  var n=selCount();
+  openSheet('<h3>'+n+' ausgewählt</h3>'+
+    '<button class="btn pri wide" data-act="selDl">'+ic('down')+'Aufs Handy laden</button>'+
+    '<div class="row"><button class="btn" style="flex:1" data-act="selClip" data-k="cp">'+ic('copy')+'Kopieren</button><button class="btn" style="flex:1" data-act="selClip" data-k="mv">'+ic('folder')+'Verschieben</button></div>'+
+    '<button class="btn wide" data-act="selDel" style="color:var(--bad)">'+ic('trash')+'Löschen</button>');
+}
+function setClip(op,list){
+  if(!list.length)return;closeSheet();
+  clip={op:op,items:list,from:cwd};selMode=false;sel={};render();
+  toast('Öffne jetzt den Zielordner und tippe auf „Hier einfügen“.',4500);
+}
+async function paste(){
+  if(!clip)return;var c=clip,target=cwd;
+  if(c.items.some(function(x){return x.dir&&(target===x.path||target.indexOf(x.path+'/')===0);})){toast('Ein Ordner kann nicht in sich selbst eingefügt werden.');return;}
+  if(c.op==='mv'&&c.from===target){toast('Das ist der gleiche Ordner.');return;}
+  var check=[target+'/x'].concat(c.op==='mv'?c.items.map(function(x){return x.path;}):[]);
+  protGuard(check,c.op==='mv'?'verschieben':'kopieren',async function(){
+    clip=null;
+    if(c.op==='mv'){
+      var done=0;
+      for(var k=0;k<c.items.length;k++){
+        var x=c.items[k];
+        try{await P.rename({from:x.path,to:join(target,x.name)});done++;}
+        catch(e){showErr('Verschieben fehlgeschlagen',e);break;}
+      }
+      if(done)toast(done+(done===1?' Eintrag':' Einträge')+' verschoben.');
+      openDir(cwd);
+    }else{
+      var total=c.items.every(function(x){return !x.dir;})?c.items.reduce(function(s,x){return s+(x.size||0);},0):0;
+      enqueue({kind:'cp',label:(c.items.length>1?c.items.length+' Einträge':c.items[0].name)+' → '+target,total:total,count:c.items.length,dir:target,
+        run:function(){return P.copy({items:c.items,target:target,id:'cp'});},done:function(r){toast(r.count+(r.count===1?' Datei':' Dateien')+' kopiert.');}});
+      render();
+    }
+  });
+}
+function searchSheet(){
+  openSheet('<h3>Suchen</h3><small class="hint">in '+esc(cwd)+' und allen Unterordnern</small><div class="inrow"><input type="text" id="sq" placeholder="Name oder Teil davon" autocomplete="off"><button class="btn pri" data-act="searchGo">'+ic('search')+'</button></div><div id="sres"></div>');
+  setTimeout(function(){var q=$('#sq');if(q)q.focus();},250);
+}
+async function searchGo(){
+  var q=(($('#sq')||{}).value||'').trim();if(q.length<2){toast('Mindestens 2 Zeichen.');return;}if(!needP())return;
+  var box=$('#sres');box.innerHTML='<div class="srow"><b><span class="spin"></span> Durchsuche …</b><small id="oprog"></small><button class="btn sm" data-act="opStop">Stopp</button></div>';
+  try{
+    var r=await P.search({path:cwd,q:q,max:300});hits=r.items||[];
+    var b=$('#sres');if(!b)return;
+    b.innerHTML='<small class="hint">'+hits.length+' Treffer in '+r.dirs+' Ordnern'+(r.cut?' (nur die ersten 300)':'')+(r.stopped?' · gestoppt':'')+'</small>'+
+      (hits.length?'<div class="sres">'+hits.map(function(h,i){return '<button data-act="hitOpen" data-i="'+i+'"><span class="fi'+(h.dir?' d':'')+'" style="width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--surface);flex:none">'+ic(h.dir?'folder':'file')+'</span><span class="tx"><b>'+esc(h.name)+'</b><small>'+esc(parent(h.path))+(h.dir?'':' · '+mb(h.size))+'</small></span></button>';}).join('')+'</div>':'');
+  }catch(e){var b2=$('#sres');if(b2)b2.innerHTML='<small class="hint">'+esc(errText(e))+'</small>';}
+}
+async function hitOpen(i){
+  var h=hits[i];if(!h)return;closeSheet();
+  if(h.dir){openDir(h.path);return;}
+  await openDir(parent(h.path));
+  var k=items.findIndex(function(x){return x.name===h.name;});if(k>=0)fmenu(k);
+}
+async function duSheet(path,name){
+  if(!needP())return;
+  openSheet('<h3>'+esc(name)+'</h3><div class="srow"><b><span class="spin"></span> Rechne …</b><small id="oprog"></small></div><button class="btn wide" data-act="opStop">Stopp</button>');
+  try{var r=await P.du({path:path});
+    openSheet('<h3>'+esc(name)+'</h3><div class="srow"><b style="font-size:26px">'+mb(r.bytes)+'</b><small>'+r.files+' Dateien in '+r.dirs+' Ordnern</small><small>'+esc(path)+'</small></div><button class="btn wide" data-act="close">OK</button>');
+  }catch(e){if(/Abgebrochen/.test(errText(e)))closeSheet();else showErr('Größe nicht ermittelbar',e);}
+}
+function onOpProgress(e){
+  var o=$('#oprog');if(!o||!e)return;
+  o.textContent=e.found!=null?e.dirs+' Ordner durchsucht · '+e.found+' Treffer':mb(e.bytes)+' · '+e.files+' Dateien · '+e.dirs+' Ordner';
+}
+
+/* ================= Abgleich ================= */
+function syncSheet(){
+  var h='<h3>Abgleich</h3><small class="hint">Überträgt nur Neues und Geändertes (gleicher Name, andere Größe). Gelöscht wird nichts.</small>';
+  if(set.syncs.length)h+=set.syncs.map(function(y,i){return '<div class="cons"><div class="tx"><b>'+esc(y.name)+'</b><small>'+(y.mode==='down'?'PS5 '+esc(y.remote)+' → Handy „'+esc(y.treeName)+'“':'Handy „'+esc(y.treeName)+'“ → PS5 '+esc(y.remote))+(y.last?' · zuletzt '+dateDE(y.last):'')+'</small></div><button class="btn sm pri" data-act="syncRun" data-i="'+i+'">Jetzt</button><button class="ib" data-act="syncDel" data-i="'+i+'" aria-label="Entfernen">'+ic('trash')+'</button></div>';}).join('');
+  else h+='<div class="srow"><small>Noch kein Abgleich eingerichtet.</small></div>';
+  h+='<p class="lbl" style="margin:6px 0 0">Neu mit dem aktuellen PS5-Ordner '+esc(cwd)+'</p>'+
+    '<button class="btn wide" data-act="syncNew" data-k="down">'+ic('down')+'PS5 → Handy (Sicherung)</button>'+
+    '<button class="btn wide" data-act="syncNew" data-k="up">'+ic('upload')+'Handy → PS5</button>';
+  openSheet(h);
+}
+async function syncNew(mode){
+  if(!needP())return;
+  if(!conn){toast('Bitte zuerst verbinden.');return;}
+  var remote=cwd;
+  var go=async function(){
+    var r;try{toast('Wähle den Ordner auf dem Handy …',2500);r=await P.pickTree();}catch(e){toast(errText(e));return;}
+    if(!r||!r.uri)return;
+    var y={name:(remote.split('/').pop()||'PS5')+(mode==='down'?' → Handy':' → PS5'),mode:mode,remote:remote,tree:r.uri,treeName:r.name,last:0};
+    set.syncs.push(y);saveSet();runSync(set.syncs.length-1);
+  };
+  if(mode==='up')protGuard([remote+'/x'],'Dateien ablegen',go);else go();
+}
+function runSync(i){
+  var y=set.syncs[i];if(!y||!needP())return;closeSheet();
+  if(!conn){toast('Bitte zuerst verbinden.');go('con');return;}
+  enqueue({kind:'sync',label:'Abgleich „'+y.name+'“',total:0,count:1,dir:y.mode==='up'?y.remote:null,
+    run:function(){return P.sync({tree:y.tree,remote:y.remote,mode:y.mode,id:'sync',par:set.par});},
+    done:function(r){y.last=Date.now();saveSet();toast('Abgleich fertig: '+r.count+' übertragen, '+r.skipped+' unverändert.',5000);}});
+}
+
+/* ================= Verlauf ================= */
+function histSheet(){
+  var K={down:'↓',up:'↑',cp:'⧉',sync:'⇄'};
+  openSheet('<h3>Verlauf</h3>'+(set.hist.length?'<div>'+set.hist.map(function(h){
+    return '<div class="hrow"><span class="k'+(h.ok?'':' bad')+'">'+(K[h.kind]||'•')+'</span><span class="tx"><b>'+esc(h.label)+'</b><small>'+dateDE(h.t)+(h.bytes?' · '+mb(h.bytes):'')+(h.count?' · '+h.count+' Datei'+(h.count>1?'en':''):'')+(h.msg?' · '+esc(h.msg):'')+(h.ok?' · ✓':'')+'</small></span></div>';
+  }).join('')+'</div><button class="btn wide" data-act="histClear">Verlauf leeren</button>':'<div class="srow"><small>Noch keine Übertragungen.</small></div>'));
+}
+
+/* ================= Autostart, App-Kürzel, Aktionen ================= */
+function applyWatch(){
+  if(!P)return;
+  var names=set.chain.filter(function(n){return pays.length?pays.some(function(p){return p.name===n;}):true;});
+  if(set.auto.on&&names.length&&validIp(set.host)){
+    watchText='Startet …';
+    P.watchStart({host:set.host,port:set.pport,names:names,pause:set.chainPause,bg:!!set.auto.bg}).catch(function(e){watchText=errText(e);if(tab==='pay')render();});
+  }else{
+    try{P.watchStop();}catch(e){}
+    if(set.auto.on)watchText=!names.length?'Baue zuerst eine Payload-Kette.':'Gib oben die IP der PS5 ein.';
+  }
+}
+function onWatch(e){
+  if(!e)return;watchText=e.text||'';var w=$('#wstat');if(w)w.textContent=watchText;
+  if(e.type==='sent'){toast('Autostart: '+e.text,5000);loadPays();addHist({t:Date.now(),kind:'pay',label:'Autostart-Kette',ok:true,bytes:0,count:e.sent,msg:e.text});}
+  if(e.type==='error')toast('Autostart: '+e.text,6000);
+}
+function updateShortcuts(){
+  if(!P||!P.setShortcuts)return;
+  var it=[];
+  if(set.consoles[0])it.push({action:'connect',label:'Verbinden: '+set.consoles[0].name});
+  if(set.chain.length)it.push({action:'chain',label:'Payload-Kette senden'});
+  it.push({action:'files',label:'PS5-Dateien'});
+  it.push({action:'log',label:'PS5-Log'});
+  P.setShortcuts({items:it}).catch(function(){});
+}
+async function doAction(a){
+  if(!a)return;
+  if(a==='connect'){if(set.consoles[0])useCon(0);else go('con');}
+  else if(a==='files'){if(set.consoles[0]&&!conn)useCon(0);else go('files');}
+  else if(a==='chain'){go('pay');await loadPays();if(set.chain.length)chainGo();else toast('Baue zuerst eine Payload-Kette.');}
+  else if(a==='log'){go('log');if(!klog.on)klogStart();}
 }
 
 /* ================= Einstellungen ================= */
@@ -795,7 +1020,9 @@ async function settingsSheet(){
     (isNative()?'<button class="srow" style="border:0;text-align:left" data-act="upd"><b>App-Update</b><small>'+(appVer?'Version '+appVer.code+' · ':'')+'Tippen zum Prüfen'+(upd?' · Neu: '+upd.ver:'')+'</small></button>'+
     '<div class="srow line"><div><b>Updates automatisch suchen</b><br><small>Die Installation bestätigst du selbst</small></div><input type="checkbox" class="sw" id="autoUpd"'+(set.autoUpd?' checked':'')+' aria-label="Updates automatisch suchen"></div>'+
     '<button class="srow" style="border:0;text-align:left" data-act="notif"><b>Benachrichtigungen erlauben</b><small>Für den Fortschritt, wenn Fox PS5 im Hintergrund lädt</small></button>':'')+
-    '<div class="srow line"><div><b>Verlauf leeren</b><br><small>Zuletzt verbunden und gemerkte Ordner</small></div><button class="btn sm" data-act="clearHist">Leeren</button></div>'+
+    '<div class="srow"><b>Gleichzeitige Verbindungen</b><small>Mehr = schneller bei vielen kleinen Dateien. Wenn es hakt, auf 1 stellen.</small><div class="chips">'+[1,2,3,4].map(function(n){return '<button class="chip" data-act="par" data-k="'+n+'" aria-pressed="'+(set.par===n)+'">'+n+'</button>';}).join('')+'</div></div>'+
+    '<button class="srow" style="border:0;text-align:left" data-act="histSheet"><b>Verlauf der Übertragungen</b><small>'+set.hist.length+' Einträge</small></button>'+
+    '<div class="srow line"><div><b>Zuletzt verbunden leeren</b><br><small>und gemerkte Ordner</small></div><button class="btn sm" data-act="clearHist">Leeren</button></div>'+
     '<div class="srow"><b>So funktioniert es</b><small>Fox PS5 verbindet sich per FTP mit dem Server, den etaHEN oder ftpsrv auf deiner gejailbreakten PS5 startet. Übertragungen laufen im Hintergrund weiter und setzen nach einem WLAN-Aussetzer an der gleichen Stelle fort. Heruntergeladenes landet unter Download/Fox PS5, Sicherungen unter Download/Fox PS5/Sicherungen.</small></div>'+
     '<div class="srow"><b>Vorsicht</b><small>Auf der PS5 kannst du Systemdateien löschen oder kaputt bearbeiten. Ändere nur, was du selbst angelegt hast. Nutze das nur mit deiner eigenen Konsole.</small></div>'+
     '<p class="hint" style="text-align:center">Fox PS5 · Design by <b style="color:var(--accent)">Mr.Fox</b></p>');
@@ -855,10 +1082,23 @@ document.addEventListener('keydown',function(e){
   else if(id==='cname'||id==='chost'||id==='cport'||id==='cpport'){e.preventDefault();var d=$('#sheet [data-act="conOk"]');if(d)d.click();}
   else if(id==='khost'||id==='kport'){e.preventDefault();e.target.blur();if(!klog.on)klogStart();}
 });
+document.addEventListener('change',function(e){
+  var id=e.target.id;
+  if(id==='aOn'||id==='aBg'){
+    if(id==='aOn')set.auto.on=e.target.checked;else set.auto.bg=e.target.checked;
+    var ph=$('#phost');if(ph)set.host=ph.value.trim();
+    saveSet();
+    if(set.auto.on&&!set.chain.length){toast('Baue zuerst eine Payload-Kette (Knopf „Kette bauen“).',4500);}
+    if(set.auto.on&&set.auto.bg)askNotifyOnce();
+    applyWatch();render();
+  }
+  if(id==='kAlarm'){set.klogAlarm=e.target.checked;saveSet();if(klog.on&&P)P.klogSetAlarm({alarm:set.klogAlarm}).catch(function(){});}
+  if(id==='kBg'){set.klogBg=e.target.checked;saveSet();if(set.klogBg)askNotifyOnce();if(klog.on)toast('Gilt ab dem nächsten Start des Protokolls.');}
+});
 document.addEventListener('input',function(e){
   var id=e.target.id;
   if(id==='filter'){filter=e.target.value;var pos=e.target.selectionStart;render();var f=$('#filter');if(f){f.focus();f.setSelectionRange(pos,pos);}}
-  if(id==='host'||id==='phost'||id==='khost'){set.host=e.target.value.trim();saveSet();}
+  if(id==='host'||id==='phost'||id==='khost'){set.host=e.target.value.trim();saveSet();if(set.auto.on&&validIp(set.host)){clearTimeout(window.__aw);window.__aw=setTimeout(applyWatch,1200);}}
   if(id==='kfilter'){klog.filter=e.target.value;drawLog(true);}
 });
 // Lange drücken auf eine Datei: Auswahl starten
@@ -886,7 +1126,7 @@ document.addEventListener('click',async function(e){
     case 'recent':set.host=b.dataset.h;set.port=+b.dataset.k;saveSet();render();connect();break;
     case 'saveCon':saveConSheet(-1);break;
     case 'conMenu':saveConSheet(i);break;
-    case 'conOk':conOk(i);break;
+    case 'conOk':conOk(i);updateShortcuts();break;
     case 'conDel':set.consoles.splice(i,1);saveSet();closeSheet();render();toast('Entfernt.');break;
     case 'useCon':useCon(i);break;
     case 'scan':scan();break;
@@ -903,8 +1143,31 @@ document.addEventListener('click',async function(e){
     case 'selEnd':selMode=false;sel={};render();break;
     case 'selTog':{var y=items[i];if(y){if(sel[y.name])delete sel[y.name];else sel[y.name]=1;render();}break;}
     case 'selAll':{var all=selCount()===items.length;sel={};if(!all)items.forEach(function(x){sel[x.name]=1;});render();break;}
-    case 'selDl':downloadItems(items.filter(function(x){return sel[x.name];}));break;
-    case 'selDel':askDel(items.filter(function(x){return sel[x.name];}));break;
+    case 'selDl':downloadItems(selList());break;
+    case 'selDel':askDel(selList());break;
+    case 'selActs':selActs();break;
+    case 'selClip':setClip(b.dataset.k,selList());break;
+    case 'clipOne':{var co=items[i];if(co)setClip(b.dataset.k,[{name:co.name,dir:!!co.dir,link:!!co.link,size:co.size||0,path:join(cwd,co.name)}]);break;}
+    case 'clipX':clip=null;render();break;
+    case 'paste':paste();break;
+    case 'more':moreMenu();break;
+    case 'searchSheet':searchSheet();break;
+    case 'searchGo':searchGo();break;
+    case 'hitOpen':hitOpen(i);break;
+    case 'opStop':try{await P.cancelOp();}catch(x){}break;
+    case 'duHere':duSheet(cwd,cwd.split('/').pop()||'/');break;
+    case 'duItem':{var du=items[i];if(du)duSheet(join(cwd,du.name),du.name);break;}
+    case 'backupHere':{var nm0=cwd.split('/').pop();closeSheet();downloadItems([{name:nm0,dir:true,path:cwd}],'Sicherungen/'+nm0+'_'+stamp(),'Sicherung „'+nm0+'“');break;}
+    case 'syncSheet':syncSheet();break;
+    case 'syncNew':syncNew(b.dataset.k);break;
+    case 'syncRun':runSync(i);break;
+    case 'syncDel':set.syncs.splice(i,1);saveSet();syncSheet();break;
+    case 'histSheet':histSheet();break;
+    case 'histClear':set.hist=[];saveSet();histSheet();break;
+    case 'protGo':{var pg=pendingProt;pendingProt=null;closeSheet();if(pg)setTimeout(pg,250);break;}
+    case 'qDel':queue.splice(i,1);render();break;
+    case 'qClear':queue=[];render();toast('Warteschlange geleert.');break;
+    case 'par':set.par=+b.dataset.k;saveSet();settingsSheet();break;
     case 'open':{var x=items[i];if(x){closeSheet();openDir(join(cwd,x.name));}break;}
     case 'fmenu':fmenu(i);break;
     case 'dl':{var z=items[i];if(z)downloadItems([z]);break;}
@@ -927,7 +1190,7 @@ document.addEventListener('click',async function(e){
     case 'sendpay':sendPay(i);break;
     case 'delpay':{var p=pays[i];if(!p)break;try{await P.deletePayload({name:p.name});}catch(x){}set.chain=set.chain.filter(function(n){return n!==p.name;});saveSet();toast('Entfernt.');loadPays();break;}
     case 'chainMode':chainMode=!chainMode;render();break;
-    case 'chainTog':{var pc=pays[i];if(!pc)break;var ci=set.chain.indexOf(pc.name);if(ci>=0)set.chain.splice(ci,1);else set.chain.push(pc.name);saveSet();render();break;}
+    case 'chainTog':{var pc=pays[i];if(!pc)break;var ci=set.chain.indexOf(pc.name);if(ci>=0)set.chain.splice(ci,1);else set.chain.push(pc.name);saveSet();render();updateShortcuts();if(set.auto.on)applyWatch();break;}
     case 'chainPause':set.chainPause=+b.dataset.k;saveSet();render();break;
     case 'chainClear':set.chain=[];saveSet();render();break;
     case 'chainGo':chainMode=false;chainGo();break;
@@ -955,7 +1218,16 @@ if(P){
   try{P.addListener('klog',onKlog);}catch(x){}
   try{P.addListener('klogState',function(e){if(!klog.on)return;klog.on=false;klog.lines.push('— '+((e&&e.error)||'beendet')+' —');if(tab==='log')render();});}catch(x){}
   try{P.addListener('shared',function(e){takeShared(e&&e.files);});}catch(x){}
-  P.getShared().then(function(r){if(r&&r.files&&r.files.length)setTimeout(function(){takeShared(r.files);},1000);}).catch(function(){});
+  try{P.addListener('opProgress',onOpProgress);}catch(x){}
+  try{P.addListener('watch',onWatch);}catch(x){}
+  try{P.addListener('klogAlarm',function(e){if(tab!=='log')toast('⚠ Fehler im PS5-Protokoll: '+String((e&&e.line)||'').slice(0,90),6000);});}catch(x){}
+  try{P.addListener('action',function(e){doAction(e&&e.action);});}catch(x){}
+  P.getShared().then(function(r){
+    if(r&&r.action)setTimeout(function(){doAction(r.action);},900);
+    else if(r&&r.files&&r.files.length)setTimeout(function(){takeShared(r.files);},1000);
+  }).catch(function(){});
+  updateShortcuts();
+  if(set.auto.on)loadPays().then(applyWatch);
 }
 (function(){var t0=load('fp-tab','con');if(t0==='pay'||t0==='log')tab=t0;})();
 go(tab);
