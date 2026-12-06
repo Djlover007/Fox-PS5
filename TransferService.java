@@ -15,31 +15,35 @@ import android.os.PowerManager;
 
 import androidx.core.app.NotificationCompat;
 
-// Haelt die App waehrend einer Uebertragung am Leben (auch bei ausgeschaltetem Display) und zeigt den Fortschritt.
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+// Haelt Fox PS5 im Hintergrund am Leben: fuer Uebertragungen ("xfer"), den Autostart-Waechter ("watch")
+// und das Systemprotokoll ("klog"). Jede Aufgabe meldet sich mit ihrem Kennwort an und ab.
 public class TransferService extends Service {
 
     static final String CH = "fox_ps5_transfer";
     static final String CH_DONE = "fox_ps5_done";
     static final int ID = 4711;
     static final int ID_DONE = 4712;
+    static final int ID_ALARM = 4713;
 
     private PowerManager.WakeLock wl;
     private WifiManager.WifiLock wfl;
     private static volatile boolean running;
-    private static String lastTitle = "Übertragung", lastText = "";
-    private static int lastPct = -1;
+    private static final Map<String, String[]> users = new LinkedHashMap<>();
 
     static void channels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (nm.getNotificationChannel(CH) == null) {
-            NotificationChannel ch = new NotificationChannel(CH, "Übertragungen", NotificationManager.IMPORTANCE_LOW);
+            NotificationChannel ch = new NotificationChannel(CH, "Läuft im Hintergrund", NotificationManager.IMPORTANCE_LOW);
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
         }
         if (nm.getNotificationChannel(CH_DONE) == null) {
-            nm.createNotificationChannel(new NotificationChannel(CH_DONE, "Übertragung fertig", NotificationManager.IMPORTANCE_DEFAULT));
+            nm.createNotificationChannel(new NotificationChannel(CH_DONE, "Meldungen", NotificationManager.IMPORTANCE_DEFAULT));
         }
     }
 
@@ -50,27 +54,35 @@ public class TransferService extends Service {
         return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    static Notification build(Context c, String title, String text, int pct) {
+    private static synchronized String topTag() {
+        if (users.containsKey("xfer")) return "xfer";
+        for (String k : users.keySet()) return k;
+        return null;
+    }
+
+    static synchronized Notification build(Context c) {
         channels(c);
-        Intent ci = new Intent(c, TransferService.class).setAction("cancel");
-        PendingIntent cancel = PendingIntent.getService(c, 1, ci, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return new NotificationCompat.Builder(c, CH)
-                .setSmallIcon(android.R.drawable.stat_sys_download)
-                .setContentTitle(title)
-                .setContentText(text)
+        String tag = topTag();
+        String[] v = tag == null ? new String[]{"Fox PS5", "", "-1"} : users.get(tag);
+        int pct = Integer.parseInt(v[2]);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH)
+                .setSmallIcon("xfer".equals(tag) ? android.R.drawable.stat_sys_download : android.R.drawable.stat_notify_sync_noanim)
+                .setContentTitle(v[0])
+                .setContentText(v[1])
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
-                .setProgress(100, Math.max(0, pct), pct < 0)
-                .setContentIntent(openApp(c))
-                .addAction(0, "Abbrechen", cancel)
-                .build();
+                .setContentIntent(openApp(c));
+        if ("xfer".equals(tag)) {
+            b.setProgress(100, Math.max(0, pct), pct < 0);
+            Intent ci = new Intent(c, TransferService.class).setAction("cancel");
+            b.addAction(0, "Abbrechen", PendingIntent.getService(c, 1, ci, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        }
+        if (users.size() > 1) b.setSubText((users.size() - 1) + " weitere Aufgabe" + (users.size() > 2 ? "n" : ""));
+        return b.build();
     }
 
-    static void start(Context c, String title) {
-        lastTitle = title;
-        lastText = "Startet …";
-        lastPct = -1;
+    private static void kick(Context c) {
         Intent i = new Intent(c, TransferService.class).setAction("start");
         try {
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
@@ -78,34 +90,66 @@ public class TransferService extends Service {
         } catch (Exception ignored) { }
     }
 
-    static void update(Context c, String title, String text, int pct) {
-        lastTitle = title;
-        lastText = text;
-        lastPct = pct;
+    static void start(Context c, String tag, String title, String text) {
+        synchronized (TransferService.class) {
+            users.put(tag, new String[]{title, text == null ? "" : text, "-1"});
+        }
+        kick(c);
+    }
+
+    static void update(Context c, String tag, String title, String text, int pct) {
+        synchronized (TransferService.class) {
+            if (!users.containsKey(tag)) return;
+            users.put(tag, new String[]{title, text, String.valueOf(pct)});
+        }
         if (!running) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
-            try { nm.notify(ID, build(c, title, text, pct)); } catch (Exception ignored) { }
+            try { nm.notify(ID, build(c)); } catch (Exception ignored) { }
         }
     }
 
-    static void stop(Context c) {
-        try { c.stopService(new Intent(c, TransferService.class)); } catch (Exception ignored) { }
+    static void stop(Context c, String tag) {
+        boolean empty;
+        synchronized (TransferService.class) {
+            users.remove(tag);
+            empty = users.isEmpty();
+        }
+        if (empty) {
+            try { c.stopService(new Intent(c, TransferService.class)); } catch (Exception ignored) { }
+        } else if (running) {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                try { nm.notify(ID, build(c)); } catch (Exception ignored) { }
+            }
+        }
     }
 
-    static void done(Context c, String title, String text) {
+    static boolean has(String tag) {
+        synchronized (TransferService.class) { return users.containsKey(tag); }
+    }
+
+    static void note(Context c, int id, String title, String text) {
         channels(c);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         try {
-            nm.notify(ID_DONE, new NotificationCompat.Builder(c, CH_DONE)
+            nm.notify(id, new NotificationCompat.Builder(c, CH_DONE)
                     .setSmallIcon(android.R.drawable.stat_sys_download_done)
                     .setContentTitle(title)
                     .setContentText(text)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                     .setAutoCancel(true)
                     .setContentIntent(openApp(c))
                     .build());
         } catch (Exception ignored) { }
+    }
+
+    static void done(Context c, String title, String text) { note(c, ID_DONE, title, text); }
+
+    private int type() {
+        if (Build.VERSION.SDK_INT >= 34 && !has("xfer")) return ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
+        return Build.VERSION.SDK_INT >= 29 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC : 0;
     }
 
     @Override
@@ -114,9 +158,15 @@ public class TransferService extends Service {
             PS5Plugin.cancel = true;
             return START_NOT_STICKY;
         }
-        Notification n = build(this, lastTitle, lastText, lastPct);
+        boolean empty;
+        synchronized (TransferService.class) { empty = users.isEmpty(); }
+        if (empty) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        Notification n = build(this);
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, type());
             else startForeground(ID, n);
             running = true;
         } catch (Exception e) {
@@ -126,8 +176,8 @@ public class TransferService extends Service {
         try {
             if (wl == null) {
                 PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-                wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FoxPS5:transfer");
-                wl.acquire(6 * 3600 * 1000L);
+                wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FoxPS5:bg");
+                wl.acquire(12 * 3600 * 1000L);
             }
             if (wfl == null) {
                 WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);

@@ -23,6 +23,9 @@ import android.util.Base64;
 import androidx.activity.result.ActivityResult;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.pm.ShortcutInfoCompat;
+import androidx.core.content.pm.ShortcutManagerCompat;
+import androidx.core.graphics.drawable.IconCompat;
 import androidx.documentfile.provider.DocumentFile;
 
 import com.getcapacitor.JSArray;
@@ -55,33 +58,50 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 
-// Fox PS5: FTP zur PS5 (etaHEN / ftpsrv), Uebertragung im Hintergrund mit Fortsetzen,
-// Payloads senden, PS5 im WLAN suchen, Systemprotokoll (klog) mitlesen, Dateien per "Teilen" annehmen.
+// Fox PS5: FTP zur PS5 (etaHEN / ftpsrv). Uebertragungen laufen auf eigenen Verbindungen (auch mehrere
+// gleichzeitig) im Hintergrund, setzen nach WLAN-Aussetzern fort. Dazu: Kopieren auf der PS5, Suche,
+// Ordnergroesse, Abgleich mit einem Handy-Ordner, Payloads, Autostart-Waechter, klog, Teilen, App-Kuerzel.
 @CapacitorPlugin(name = "PS5")
 public class PS5Plugin extends Plugin {
 
-    static volatile boolean cancel;
+    static volatile boolean cancel;          // Uebertragungen
+    private volatile boolean cancelOp;       // Suche, Groesse, Loeschen
 
     private final ExecutorService ftpExec = Executors.newSingleThreadExecutor();
+    private final ExecutorService xferExec = Executors.newSingleThreadExecutor();
     private final ExecutorService misc = Executors.newCachedThreadPool();
     private FTPClient ftp;
-    private String cHost, cUser = "anonymous", cPass = "fox@ps5";
-    private int cPort = 1337;
+    private volatile String cHost, cUser = "anonymous", cPass = "fox@ps5";
+    private volatile int cPort = 1337;
     private volatile boolean visible = true;
     private JSArray pendingShared;
+    private String pendingAction;
 
     private volatile Socket klogSock;
+    private volatile boolean klogAlarm;
+    private long lastAlarm;
+    private static final Pattern BAD = Pattern.compile("(?i)error|panic|fatal|crash|exception|kernel trap|segfault");
+
+    private volatile Thread watchThread;
 
     private interface Job { JSObject run() throws Exception; }
+    private interface Task { void run(Conn c) throws IOException; }
 
     private static class Abort extends IOException { Abort() { super("Abgebrochen"); } }
     private static class NoRetry extends IOException { NoRetry(String m) { super(m); } }
@@ -91,14 +111,25 @@ public class PS5Plugin extends Plugin {
     public void load() {
         try {
             Intent i = getActivity().getIntent();
-            JSArray a = takeIntent(i);
-            if (a != null && a.length() > 0) pendingShared = a;
+            String act = actionOf(i);
+            if (act != null) pendingAction = act;
+            else {
+                JSArray a = takeIntent(i);
+                if (a != null && a.length() > 0) pendingShared = a;
+            }
         } catch (Exception ignored) { }
     }
 
     @Override
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);
+        String act = actionOf(intent);
+        if (act != null) {
+            JSObject o = new JSObject();
+            o.put("action", act);
+            notifyListeners("action", o, true);
+            return;
+        }
         JSArray a = takeIntent(intent);
         if (a != null && a.length() > 0) {
             JSObject o = new JSObject();
@@ -113,23 +144,33 @@ public class PS5Plugin extends Plugin {
     @Override
     protected void handleOnResume() { super.handleOnResume(); visible = true; }
 
+    private static String actionOf(Intent i) {
+        if (i == null || i.getData() == null) return null;
+        Uri d = i.getData();
+        if (!"foxps5".equals(d.getScheme())) return null;
+        i.setData(null);
+        i.setAction(null);
+        return d.getHost();
+    }
+
     // ---------- FTP-Grundlagen ----------
     private FTPClient open() throws IOException {
-        if (cHost == null) throw new NoRetry("Nicht verbunden. Gib zuerst die IP der PS5 ein.");
+        String host = cHost;
+        if (host == null) throw new NoRetry("Nicht verbunden. Gib zuerst die IP der PS5 ein.");
         FTPClient f = new FTPClient();
         f.setControlEncoding("UTF-8");
         f.setConnectTimeout(6000);
         f.setDefaultTimeout(20000);
         f.setDataTimeout(30000);
         try {
-            f.connect(cHost, cPort);
+            f.connect(host, cPort);
         } catch (IOException e) {
-            throw new IOException("Keine Verbindung zu " + cHost + ":" + cPort + ". Läuft der FTP-Server auf der PS5 und ist das Handy im selben WLAN?");
+            throw new IOException("Keine Verbindung zu " + host + ":" + cPort + ". Läuft der FTP-Server auf der PS5 und ist das Handy im selben WLAN?");
         }
         if (!FTPReply.isPositiveCompletion(f.getReplyCode())) {
             String r = f.getReplyString();
             try { f.disconnect(); } catch (IOException ignored) { }
-            throw new NoRetry("Die PS5 lehnt ab: " + r);
+            throw new IOException("Die PS5 lehnt ab: " + r);
         }
         if (!f.login(cUser, cPass)) {
             String r = f.getReplyString();
@@ -140,6 +181,20 @@ public class PS5Plugin extends Plugin {
         f.setFileType(FTP.BINARY_FILE_TYPE);
         f.setBufferSize(256 * 1024);
         return f;
+    }
+
+    // Eigene Verbindung fuer Uebertragungen (getrennt vom Ordner-Blaettern)
+    private class Conn {
+        FTPClient f;
+        FTPClient get() throws IOException {
+            if (f != null && f.isConnected()) return f;
+            f = open();
+            return f;
+        }
+        void drop() {
+            if (f != null) { try { f.disconnect(); } catch (Exception ignored) { } }
+            f = null;
+        }
     }
 
     private FTPClient client() throws IOException {
@@ -190,6 +245,20 @@ public class PS5Plugin extends Plugin {
         });
     }
 
+    // Uebertragungen laufen nacheinander auf eigenem Faden, das Blaettern bleibt frei
+    private void xferRun(final PluginCall call, final Job job) {
+        xferExec.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    call.resolve(job.run());
+                } catch (Exception e) {
+                    call.reject(msg(e));
+                }
+            }
+        });
+    }
+
     private static String msg(Exception e) {
         String m = e.getMessage();
         if (m == null || m.isEmpty()) m = e.getClass().getSimpleName();
@@ -202,40 +271,21 @@ public class PS5Plugin extends Plugin {
         return dir.endsWith("/") ? dir + name : dir + "/" + name;
     }
 
+    private static String baseName(String p) {
+        String b = p.replaceAll("/+$", "");
+        return b.substring(b.lastIndexOf('/') + 1);
+    }
+
     private static String reply(FTPClient f) {
         String r = f.getReplyString();
         return r == null ? "" : r.trim();
     }
 
-    private void sleepCancel(long ms) throws Abort {
+    private static void sleepCancel(long ms) throws Abort {
         long end = System.currentTimeMillis() + ms;
         while (System.currentTimeMillis() < end) {
             if (cancel) throw new Abort();
             try { Thread.sleep(200); } catch (InterruptedException e) { throw new Abort(); }
-        }
-    }
-
-    // ---------- Fortschritt (App + Benachrichtigung) ----------
-    private long lastNote;
-    private String noteTitle = "";
-
-    private void progress(String id, String name, long done, long total, int index, int count, int retry) {
-        JSObject o = new JSObject();
-        o.put("id", id);
-        o.put("name", name);
-        o.put("done", done);
-        o.put("total", total);
-        o.put("index", index);
-        o.put("count", count);
-        o.put("retry", retry);
-        notifyListeners("progress", o);
-        long now = System.currentTimeMillis();
-        if (now - lastNote > 1000 || retry > 0) {
-            lastNote = now;
-            int pct = total > 0 ? (int) Math.min(100, done * 100 / total) : -1;
-            String t = retry > 0 ? "Verbindung weg – neuer Versuch " + retry + "/6 …"
-                    : mb(done) + (total > 0 ? " von " + mb(total) : "") + (count > 1 ? " · Datei " + Math.min(index + 1, count) + "/" + count : "");
-            TransferService.update(getContext(), noteTitle + (name == null || name.isEmpty() ? "" : ": " + name), t, pct);
         }
     }
 
@@ -245,15 +295,112 @@ public class PS5Plugin extends Plugin {
         return String.format(java.util.Locale.GERMANY, "%.2f GB", b / 1073741824.0);
     }
 
-    private void fgStart(String title) {
-        noteTitle = title;
-        lastNote = 0;
-        TransferService.start(getContext(), title);
+    // ---------- Fortschritt (App + Benachrichtigung) ----------
+    private class Prog {
+        final String id, title;
+        final long total;
+        final int count;
+        final AtomicLong done = new AtomicLong();
+        final AtomicInteger finished = new AtomicInteger();
+        volatile String cur = "";
+        long lastEmit, lastNote;
+        Prog(String id, String title, long total, int count) { this.id = id; this.title = title; this.total = total; this.count = count; }
+
+        void add(long n, String name) {
+            done.addAndGet(n);
+            cur = name;
+            emit(0, false);
+        }
+
+        synchronized void emit(int retry, boolean force) {
+            long now = System.currentTimeMillis();
+            if (!force && retry == 0 && now - lastEmit < 250) return;
+            lastEmit = now;
+            JSObject o = new JSObject();
+            o.put("id", id);
+            o.put("name", cur);
+            o.put("done", done.get());
+            o.put("total", total);
+            o.put("index", Math.min(finished.get(), Math.max(0, count - 1)));
+            o.put("finished", finished.get());
+            o.put("count", count);
+            o.put("retry", retry);
+            notifyListeners("progress", o);
+            if (force || retry > 0 || now - lastNote > 1000) {
+                lastNote = now;
+                long d = done.get();
+                int pct = total > 0 ? (int) Math.min(100, d * 100 / total) : -1;
+                String t = retry > 0 ? "Verbindung weg – neuer Versuch " + retry + "/6 …"
+                        : mb(d) + (total > 0 ? " von " + mb(total) : "") + (count > 1 ? " · " + finished.get() + "/" + count + " fertig" : "");
+                TransferService.update(getContext(), "xfer", title + (cur == null || cur.isEmpty() ? "" : ": " + cur), t, pct);
+            }
+        }
     }
 
-    private void fgStop(String doneTitle, String doneText) {
-        TransferService.stop(getContext());
+    // Aufgaben auf bis zu 'par' Verbindungen verteilen. Einzelne Dateifehler werden gesammelt.
+    private void runAll(final List<Task> tasks, int par, final List<String> failed) throws IOException {
+        if (tasks.isEmpty()) return;
+        int n = Math.max(1, Math.min(par, tasks.size()));
+        final AtomicInteger next = new AtomicInteger();
+        final IOException[] fatal = new IOException[1];
+        final CountDownLatch latch = new CountDownLatch(n);
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        for (int w = 0; w < n; w++) {
+            final int wi = w;
+            pool.execute(new Runnable() {
+                @Override
+                public void run() {
+                    Conn c = new Conn();
+                    try {
+                        if (wi > 0) {
+                            try { c.get(); } catch (Exception e) { return; } // PS5 erlaubt keine weitere Verbindung
+                        }
+                        while (true) {
+                            if (cancel) return;
+                            synchronized (fatal) { if (fatal[0] != null) return; }
+                            int i = next.getAndIncrement();
+                            if (i >= tasks.size()) return;
+                            try {
+                                tasks.get(i).run(c);
+                            } catch (Abort a) {
+                                return;
+                            } catch (NoRetry nr) {
+                                synchronized (failed) { failed.add(nr.getMessage()); }
+                            } catch (IOException e) {
+                                synchronized (fatal) { if (fatal[0] == null) fatal[0] = e; }
+                                return;
+                            }
+                        }
+                    } finally {
+                        c.drop();
+                        latch.countDown();
+                    }
+                }
+            });
+        }
+        pool.shutdown();
+        try { latch.await(); } catch (InterruptedException e) { throw new Abort(); }
+        if (cancel) throw new Abort();
+        if (fatal[0] != null) throw fatal[0];
+    }
+
+    private void xStart(String title) {
+        TransferService.start(getContext(), "xfer", title, "Startet …");
+    }
+
+    private void xStop(String doneTitle, String doneText) {
+        TransferService.stop(getContext(), "xfer");
         if (!visible && doneTitle != null) TransferService.done(getContext(), doneTitle, doneText);
+    }
+
+    private JSObject result(int count, long bytes, List<String> failed) {
+        JSObject r = new JSObject();
+        r.put("count", count);
+        r.put("bytes", bytes);
+        JSArray f = new JSArray();
+        for (String s : failed) f.put(s);
+        r.put("failed", f);
+        return r;
     }
 
     @PluginMethod
@@ -322,25 +469,36 @@ public class PS5Plugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod
+    public void cancelOp(PluginCall call) {
+        cancelOp = true;
+        call.resolve();
+    }
+
     // ---------- Ordner und Dateien ----------
+    private static boolean skipName(String n) { return n == null || n.equals(".") || n.equals(".."); }
+
     private JSArray listDir(FTPClient f, String path) throws IOException {
         if (!f.changeWorkingDirectory(path)) throw new NoRetry("Ordner nicht gefunden: " + path);
         FTPFile[] files = f.listFiles();
         JSArray arr = new JSArray();
         if (files == null) return arr;
         for (FTPFile x : files) {
-            if (x == null) continue;
-            String n = x.getName();
-            if (n == null || n.equals(".") || n.equals("..")) continue;
-            JSObject o = new JSObject();
-            o.put("name", n);
-            o.put("dir", x.isDirectory());
-            o.put("link", x.isSymbolicLink());
-            o.put("size", x.getSize());
-            o.put("time", x.getTimestamp() != null ? x.getTimestamp().getTimeInMillis() : 0);
-            arr.put(o);
+            if (x == null || skipName(x.getName())) continue;
+            arr.put(fileObj(x, path));
         }
         return arr;
+    }
+
+    private static JSObject fileObj(FTPFile x, String dir) {
+        JSObject o = new JSObject();
+        o.put("name", x.getName());
+        o.put("dir", x.isDirectory());
+        o.put("link", x.isSymbolicLink());
+        o.put("size", x.getSize());
+        o.put("time", x.getTimestamp() != null ? x.getTimestamp().getTimeInMillis() : 0);
+        o.put("path", join(dir, x.getName()));
+        return o;
     }
 
     @PluginMethod
@@ -374,14 +532,14 @@ public class PS5Plugin extends Plugin {
         ftpRun(call, new Job() {
             public JSObject run() throws Exception {
                 FTPClient f = client();
-                if (!f.rename(from, to)) throw new NoRetry("Umbenennen fehlgeschlagen: " + reply(f));
+                if (!f.rename(from, to)) throw new NoRetry("Umbenennen/Verschieben fehlgeschlagen: " + baseName(from) + " (" + reply(f) + ")");
                 return new JSObject();
             }
         });
     }
 
     private void removeRec(FTPClient f, String path, boolean dir) throws IOException {
-        if (cancel) throw new Abort();
+        if (cancelOp) throw new Abort();
         if (!dir) {
             if (!f.deleteFile(path)) throw new NoRetry("Löschen fehlgeschlagen: " + path + " (" + reply(f) + ")");
             return;
@@ -390,10 +548,8 @@ public class PS5Plugin extends Plugin {
             FTPFile[] files = f.listFiles();
             if (files != null) {
                 for (FTPFile x : files) {
-                    if (x == null) continue;
-                    String n = x.getName();
-                    if (n == null || n.equals(".") || n.equals("..")) continue;
-                    removeRec(f, join(path, n), x.isDirectory());
+                    if (x == null || skipName(x.getName())) continue;
+                    removeRec(f, join(path, x.getName()), x.isDirectory());
                 }
             }
             f.changeWorkingDirectory("/");
@@ -405,12 +561,112 @@ public class PS5Plugin extends Plugin {
     public void remove(final PluginCall call) {
         final String path = call.getString("path", "");
         final boolean dir = Boolean.TRUE.equals(call.getBoolean("dir", false));
-        cancel = false;
+        cancelOp = false;
         ftpRun(call, new Job() {
             public JSObject run() throws Exception {
                 if (path.isEmpty() || path.equals("/")) throw new NoRetry("Das Hauptverzeichnis kann nicht gelöscht werden.");
                 removeRec(client(), path, dir);
                 return new JSObject();
+            }
+        });
+    }
+
+    // Suche in allen Unterordnern
+    @PluginMethod
+    public void search(final PluginCall call) {
+        final String root = call.getString("path", "/");
+        final String q = call.getString("q", "").toLowerCase(java.util.Locale.ROOT);
+        final int max = call.getInt("max", 300);
+        cancelOp = false;
+        ftpRun(call, new Job() {
+            public JSObject run() throws Exception {
+                FTPClient f = client();
+                JSArray hits = new JSArray();
+                ArrayDeque<String> todo = new ArrayDeque<>();
+                todo.add(root);
+                int dirs = 0;
+                long last = 0;
+                boolean cut = false;
+                while (!todo.isEmpty()) {
+                    if (cancelOp) break;
+                    String d = todo.poll();
+                    dirs++;
+                    if (!f.changeWorkingDirectory(d)) continue;
+                    FTPFile[] files = f.listFiles();
+                    if (files == null) continue;
+                    for (FTPFile x : files) {
+                        if (x == null || skipName(x.getName())) continue;
+                        if (x.getName().toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                            hits.put(fileObj(x, d));
+                            if (hits.length() >= max) { cut = true; break; }
+                        }
+                        if (x.isDirectory() && !x.isSymbolicLink()) todo.add(join(d, x.getName()));
+                    }
+                    if (cut) break;
+                    long now = System.currentTimeMillis();
+                    if (now - last > 300) {
+                        last = now;
+                        JSObject p = new JSObject();
+                        p.put("dirs", dirs);
+                        p.put("found", hits.length());
+                        p.put("cur", d);
+                        notifyListeners("opProgress", p);
+                    }
+                }
+                JSObject o = new JSObject();
+                o.put("items", hits);
+                o.put("dirs", dirs);
+                o.put("cut", cut);
+                o.put("stopped", cancelOp);
+                return o;
+            }
+        });
+    }
+
+    // Groesse eines Ordners mit allem Inhalt
+    @PluginMethod
+    public void du(final PluginCall call) {
+        final String root = call.getString("path", "/");
+        cancelOp = false;
+        ftpRun(call, new Job() {
+            public JSObject run() throws Exception {
+                FTPClient f = client();
+                long bytes = 0;
+                int files = 0, dirs = 0;
+                ArrayDeque<String> todo = new ArrayDeque<>();
+                todo.add(root);
+                long last = 0;
+                while (!todo.isEmpty()) {
+                    if (cancelOp) throw new Abort();
+                    String d = todo.poll();
+                    if (!f.changeWorkingDirectory(d)) continue;
+                    FTPFile[] fs = f.listFiles();
+                    if (fs == null) continue;
+                    for (FTPFile x : fs) {
+                        if (x == null || skipName(x.getName())) continue;
+                        if (x.isDirectory()) {
+                            dirs++;
+                            if (!x.isSymbolicLink()) todo.add(join(d, x.getName()));
+                        } else {
+                            files++;
+                            bytes += Math.max(0, x.getSize());
+                        }
+                    }
+                    long now = System.currentTimeMillis();
+                    if (now - last > 300) {
+                        last = now;
+                        JSObject p = new JSObject();
+                        p.put("bytes", bytes);
+                        p.put("files", files);
+                        p.put("dirs", dirs);
+                        notifyListeners("opProgress", p);
+                    }
+                }
+                JSObject o = new JSObject();
+                o.put("bytes", bytes);
+                o.put("files", files);
+                o.put("dirs", dirs);
+                return o;
             }
         });
     }
@@ -461,11 +717,12 @@ public class PS5Plugin extends Plugin {
         });
     }
 
-    // ---------- Ablage auf dem Handy (Download/Fox PS5) ----------
+    // ---------- Ablage auf dem Handy ----------
     private static class Out {
         OutputStream os;
         Uri uri;
         File file;
+        DocumentFile doc;
         String where;
     }
 
@@ -480,7 +737,7 @@ public class PS5Plugin extends Plugin {
             v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + rel);
             v.put(MediaStore.MediaColumns.IS_PENDING, 1);
             Uri u = ctx.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            if (u == null) throw new NoRetry("Datei konnte auf dem Handy nicht angelegt werden.");
+            if (u == null) throw new NoRetry("Datei konnte auf dem Handy nicht angelegt werden: " + name);
             o.uri = u;
             o.os = ctx.getContentResolver().openOutputStream(u);
         } else {
@@ -497,7 +754,9 @@ public class PS5Plugin extends Plugin {
     private void finishOut(Out o, boolean ok) {
         try { if (o.os != null) o.os.close(); } catch (Exception ignored) { }
         Context ctx = getContext();
-        if (o.uri != null) {
+        if (o.doc != null) {
+            if (!ok) { try { o.doc.delete(); } catch (Exception ignored) { } }
+        } else if (o.uri != null) {
             if (ok) {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.MediaColumns.IS_PENDING, 0);
@@ -526,66 +785,62 @@ public class PS5Plugin extends Plugin {
         }
     }
 
-    // ---------- Herunterladen mit Fortsetzen ----------
+    // ---------- Herunterladen (mehrere Verbindungen, mit Fortsetzen) ----------
     private static class Entry {
         String remote, sub, name;
         long size;
         Entry(String r, String s, String n, long z) { remote = r; sub = s; name = n; size = z; }
     }
 
-    private void walk(FTPClient f, String remote, String sub, List<Entry> out) throws IOException {
+    private void walk(FTPClient f, String remote, String sub, List<Entry> out, List<String> dirsOut) throws IOException {
         if (cancel) throw new Abort();
         if (!f.changeWorkingDirectory(remote)) return;
+        if (dirsOut != null) dirsOut.add(sub);
         FTPFile[] files = f.listFiles();
         if (files == null) return;
         List<String[]> dirs = new ArrayList<>();
         for (FTPFile x : files) {
-            if (x == null) continue;
+            if (x == null || skipName(x.getName())) continue;
             String n = x.getName();
-            if (n == null || n.equals(".") || n.equals("..")) continue;
-            if (x.isDirectory()) dirs.add(new String[]{join(remote, n), sub + "/" + n});
+            if (x.isDirectory()) dirs.add(new String[]{join(remote, n), sub.isEmpty() ? n : sub + "/" + n});
             else out.add(new Entry(join(remote, n), sub, n, x.getSize()));
         }
-        for (String[] d : dirs) walk(f, d[0], d[1], out);
+        for (String[] d : dirs) walk(f, d[0], d[1], out, dirsOut);
     }
 
-    private long downloadOne(Entry e, Out o, long[] done, long total, String id, int idx, int cnt, byte[] buf) throws IOException {
+    private void downloadOne(Conn c, Entry e, Out o, Prog p) throws IOException {
+        byte[] buf = new byte[128 * 1024];
         long got = 0;
         int tries = 0;
         while (true) {
             InputStream in = null;
             try {
-                FTPClient f = client();
+                FTPClient f = c.get();
                 if (got > 0) f.setRestartOffset(got);
                 in = f.retrieveFileStream(e.remote);
                 if (in == null) {
-                    if (got > 0) throw new NoRetry("Die PS5 kann die Übertragung nicht fortsetzen: " + e.name + " (" + reply(f) + ")");
-                    throw new NoRetry("Datei nicht lesbar: " + e.name + " (" + reply(f) + ")");
+                    if (got > 0) throw new NoRetry(e.name + ": Die PS5 kann nicht fortsetzen (" + reply(f) + ")");
+                    throw new NoRetry(e.name + ": nicht lesbar (" + reply(f) + ")");
                 }
-                long last = 0;
                 int r;
                 while ((r = in.read(buf)) != -1) {
                     if (cancel) throw new Abort();
                     o.os.write(buf, 0, r);
                     got += r;
-                    done[0] += r;
-                    long now = System.currentTimeMillis();
-                    if (now - last > 250) {
-                        last = now;
-                        progress(id, e.name, done[0], total, idx, cnt, 0);
-                    }
+                    p.add(r, e.name);
                 }
                 in.close();
                 in = null;
                 if (!f.completePendingCommand()) throw new IOException("Übertragung unvollständig: " + e.name);
-                return got;
+                p.finished.incrementAndGet();
+                return;
             } catch (Abort | NoRetry a) {
                 throw a;
             } catch (IOException ex) {
                 if (in != null) { try { in.close(); } catch (Exception ignored) { } }
-                drop();
+                c.drop();
                 if (++tries > 6) throw ex;
-                progress(id, e.name, done[0], total, idx, cnt, tries);
+                p.emit(tries, true);
                 sleepCancel(1500L * tries);
             }
         }
@@ -596,66 +851,74 @@ public class PS5Plugin extends Plugin {
         final JSArray items = call.getArray("items", new JSArray());
         final String dest = call.getString("dest", "");
         final String id = call.getString("id", "dl");
+        final int par = call.getInt("par", 3);
         cancel = false;
-        ftpRun(call, new Job() {
+        xferRun(call, new Job() {
             public JSObject run() throws Exception {
-                fgStart("Lade von der PS5");
+                xStart("Lade von der PS5");
                 boolean ok = false;
                 try {
-                    FTPClient f = client();
+                    Conn walker = new Conn();
                     List<Entry> list = new ArrayList<>();
                     String firstDir = null;
-                    for (int i = 0; i < items.length(); i++) {
-                        JSONObject it = items.getJSONObject(i);
-                        String path = it.getString("path");
-                        String base = path.replaceAll("/+$", "");
-                        String name = base.substring(base.lastIndexOf('/') + 1);
-                        boolean dir = it.optBoolean("dir", false), link = it.optBoolean("link", false);
-                        if (dir || link) {
-                            int before = list.size();
-                            String sub = dest.isEmpty() ? name : dest;
-                            walk(f, path, sub, list);
-                            if (list.size() == before && link && !dir) list.add(new Entry(path, dest, name, it.optLong("size", 0)));
-                            else if (firstDir == null) firstDir = sub;
-                        } else {
-                            list.add(new Entry(path, dest, name, it.optLong("size", 0)));
+                    try {
+                        FTPClient f = walker.get();
+                        for (int i = 0; i < items.length(); i++) {
+                            JSONObject it = items.getJSONObject(i);
+                            String path = it.getString("path");
+                            String name = baseName(path);
+                            boolean dir = it.optBoolean("dir", false), link = it.optBoolean("link", false);
+                            if (dir || link) {
+                                int before = list.size();
+                                String sub = dest.isEmpty() ? name : dest;
+                                walk(f, path, sub, list, null);
+                                if (list.size() == before && link && !dir) list.add(new Entry(path, dest, name, it.optLong("size", 0)));
+                                else if (firstDir == null) firstDir = sub;
+                            } else {
+                                list.add(new Entry(path, dest, name, it.optLong("size", 0)));
+                            }
                         }
+                    } finally {
+                        walker.drop();
                     }
                     if (list.isEmpty()) throw new NoRetry("Keine Dateien gefunden.");
                     long total = 0;
                     for (Entry e : list) total += Math.max(0, e.size);
-                    long[] done = {0};
-                    byte[] buf = new byte[256 * 1024];
-                    for (int i = 0; i < list.size(); i++) {
-                        Entry e = list.get(i);
-                        Out o = openOut(e.sub, e.name, null);
-                        boolean good = false;
-                        try {
-                            downloadOne(e, o, done, total, id, i, list.size(), buf);
-                            good = true;
-                        } finally {
-                            finishOut(o, good);
-                        }
+                    final Prog p = new Prog(id, "Lade von der PS5", total, list.size());
+                    List<Task> tasks = new ArrayList<>();
+                    for (final Entry e : list) {
+                        tasks.add(new Task() {
+                            public void run(Conn c) throws IOException {
+                                Out o = openOut(e.sub, e.name, null);
+                                boolean good = false;
+                                try {
+                                    downloadOne(c, e, o, p);
+                                    good = true;
+                                } finally {
+                                    finishOut(o, good);
+                                }
+                            }
+                        });
                     }
-                    progress(id, "", done[0], total, list.size(), list.size(), 0);
-                    JSObject r = new JSObject();
-                    r.put("count", list.size());
-                    r.put("bytes", done[0]);
+                    List<String> failed = new ArrayList<>();
+                    runAll(tasks, list.size() < 2 ? 1 : par, failed);
+                    p.emit(0, true);
+                    JSObject r = result(list.size() - failed.size(), p.done.get(), failed);
                     String where = "Download/Fox PS5";
                     if (!dest.isEmpty()) where += "/" + dest;
                     else if (items.length() == 1 && firstDir != null) where += "/" + firstDir;
                     r.put("where", where);
                     ok = true;
-                    fgStop("Fertig geladen", list.size() + (list.size() == 1 ? " Datei" : " Dateien") + " · " + mb(done[0]) + " · " + where);
+                    xStop("Fertig geladen", (list.size() - failed.size()) + " von " + list.size() + " Dateien · " + mb(p.done.get()) + " · " + where);
                     return r;
                 } finally {
-                    if (!ok) fgStop(cancel ? null : "Laden fehlgeschlagen", "Öffne Fox PS5 für Details");
+                    if (!ok) xStop(cancel ? null : "Laden fehlgeschlagen", "Öffne Fox PS5 für Details");
                 }
             }
         });
     }
 
-    // ---------- Hochladen mit Fortsetzen ----------
+    // ---------- Hochladen (mehrere Verbindungen, mit Fortsetzen) ----------
     @PluginMethod
     public void pickFiles(PluginCall call) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -717,8 +980,7 @@ public class PS5Plugin extends Plugin {
     }
 
     private void walkTree(DocumentFile d, String rel, JSArray out) {
-        DocumentFile[] kids = d.listFiles();
-        for (DocumentFile k : kids) {
+        for (DocumentFile k : d.listFiles()) {
             String n = k.getName();
             if (n == null) continue;
             if (k.isDirectory()) {
@@ -789,7 +1051,7 @@ public class PS5Plugin extends Plugin {
     }
 
     private void mkdirs(FTPClient f, String path, Set<String> made) throws IOException {
-        if (path == null || path.equals("/") || made.contains(path)) return;
+        if (path == null || path.equals("/") || path.isEmpty() || made.contains(path)) return;
         String p = path.replaceAll("/+$", "");
         int k = p.lastIndexOf('/');
         if (k > 0) mkdirs(f, p.substring(0, k), made);
@@ -797,47 +1059,43 @@ public class PS5Plugin extends Plugin {
         made.add(path);
     }
 
-    private void uploadOne(Uri uri, String remote, String name, long[] done, long total, String id, int idx, int cnt, byte[] buf) throws IOException {
+    private void uploadOne(Conn c, Uri uri, String remote, String name, Prog p) throws IOException {
         ContentResolver cr = getContext().getContentResolver();
+        byte[] buf = new byte[128 * 1024];
         long sent = 0;
         int tries = 0;
         while (true) {
             InputStream in = null;
             OutputStream out = null;
             try {
-                FTPClient f = client();
+                FTPClient f = c.get();
                 if (sent > 0) {
                     long srv = remoteSize(f, remote);
-                    if (srv >= 0 && srv < sent) { done[0] -= (sent - srv); sent = srv; }
+                    if (srv >= 0 && srv < sent) { p.done.addAndGet(-(sent - srv)); sent = srv; }
                 }
                 in = cr.openInputStream(uri);
-                if (in == null) throw new NoRetry("Datei auf dem Handy nicht lesbar: " + name);
+                if (in == null) throw new NoRetry(name + ": auf dem Handy nicht lesbar");
                 if (sent > 0) skipFully(in, sent);
                 out = sent > 0 ? f.appendFileStream(remote) : f.storeFileStream(remote);
-                if (out == null) throw new NoRetry("Die PS5 nimmt die Datei nicht an: " + name + " (" + reply(f) + ")");
-                long last = 0;
+                if (out == null) throw new NoRetry(name + ": Die PS5 nimmt die Datei nicht an (" + reply(f) + ")");
                 int r;
                 while ((r = in.read(buf)) != -1) {
                     if (cancel) throw new Abort();
                     out.write(buf, 0, r);
                     sent += r;
-                    done[0] += r;
-                    long now = System.currentTimeMillis();
-                    if (now - last > 250) {
-                        last = now;
-                        progress(id, name, done[0], total, idx, cnt, 0);
-                    }
+                    p.add(r, name);
                 }
                 out.close();
                 out = null;
                 if (!f.completePendingCommand()) throw new IOException("Übertragung unvollständig: " + name);
+                p.finished.incrementAndGet();
                 return;
             } catch (Abort | NoRetry a) {
                 throw a;
             } catch (IOException ex) {
-                drop();
+                c.drop();
                 if (++tries > 6) throw ex;
-                progress(id, name, done[0], total, idx, cnt, tries);
+                p.emit(tries, true);
                 sleepCancel(1500L * tries);
             } finally {
                 if (in != null) { try { in.close(); } catch (Exception ignored) { } }
@@ -850,35 +1108,294 @@ public class PS5Plugin extends Plugin {
     public void upload(final PluginCall call) {
         final String dir = call.getString("dir", "/");
         final String id = call.getString("id", "up");
+        final int par = call.getInt("par", 3);
         final JSArray files = call.getArray("files", new JSArray());
         cancel = false;
-        ftpRun(call, new Job() {
+        xferRun(call, new Job() {
             public JSObject run() throws Exception {
-                fgStart("Lade auf die PS5");
+                xStart("Lade auf die PS5");
                 boolean ok = false;
                 try {
                     long total = 0;
-                    long[] done = {0};
                     for (int i = 0; i < files.length(); i++) total += Math.max(0, files.getJSONObject(i).optLong("size", 0));
-                    byte[] buf = new byte[256 * 1024];
+                    final Prog p = new Prog(id, "Lade auf die PS5", total, files.length());
                     Set<String> made = new HashSet<>();
-                    for (int i = 0; i < files.length(); i++) {
-                        JSONObject fo = files.getJSONObject(i);
-                        String name = fo.optString("name", "datei");
-                        String rel = fo.optString("rel", "");
-                        String target = rel.isEmpty() ? dir : join(dir, rel);
-                        if (!rel.isEmpty()) mkdirs(client(), target, made);
-                        uploadOne(Uri.parse(fo.getString("uri")), join(target, name), name, done, total, id, i, files.length(), buf);
+                    List<Task> tasks = new ArrayList<>();
+                    Conn mk = new Conn();
+                    try {
+                        for (int i = 0; i < files.length(); i++) {
+                            final JSONObject fo = files.getJSONObject(i);
+                            final String name = fo.optString("name", "datei");
+                            String rel = fo.optString("rel", "");
+                            final String target = rel.isEmpty() ? dir : join(dir, rel);
+                            if (!rel.isEmpty()) mkdirs(mk.get(), target, made);
+                            final Uri u = Uri.parse(fo.getString("uri"));
+                            tasks.add(new Task() {
+                                public void run(Conn c) throws IOException {
+                                    uploadOne(c, u, join(target, name), name, p);
+                                }
+                            });
+                        }
+                    } finally {
+                        mk.drop();
                     }
-                    progress(id, "", done[0], total, files.length(), files.length(), 0);
-                    JSObject o = new JSObject();
-                    o.put("count", files.length());
-                    o.put("bytes", done[0]);
+                    List<String> failed = new ArrayList<>();
+                    runAll(tasks, files.length() < 2 ? 1 : par, failed);
+                    p.emit(0, true);
                     ok = true;
-                    fgStop("Fertig hochgeladen", files.length() + (files.length() == 1 ? " Datei" : " Dateien") + " · " + mb(done[0]));
-                    return o;
+                    xStop("Fertig hochgeladen", (files.length() - failed.size()) + " von " + files.length() + " Dateien · " + mb(p.done.get()));
+                    return result(files.length() - failed.size(), p.done.get(), failed);
                 } finally {
-                    if (!ok) fgStop(cancel ? null : "Hochladen fehlgeschlagen", "Öffne Fox PS5 für Details");
+                    if (!ok) xStop(cancel ? null : "Hochladen fehlgeschlagen", "Öffne Fox PS5 für Details");
+                }
+            }
+        });
+    }
+
+    // ---------- Kopieren auf der PS5 (direkt von Verbindung zu Verbindung) ----------
+    private void copyOne(Conn src, Conn dst, String from, String to, String name, Prog p) throws IOException {
+        byte[] buf = new byte[128 * 1024];
+        int tries = 0;
+        while (true) {
+            InputStream in = null;
+            OutputStream out = null;
+            long got = 0;
+            try {
+                FTPClient a = src.get(), b = dst.get();
+                in = a.retrieveFileStream(from);
+                if (in == null) throw new NoRetry(name + ": nicht lesbar (" + reply(a) + ")");
+                out = b.storeFileStream(to);
+                if (out == null) throw new NoRetry(name + ": Ziel nimmt die Datei nicht an (" + reply(b) + ")");
+                int r;
+                while ((r = in.read(buf)) != -1) {
+                    if (cancel) throw new Abort();
+                    out.write(buf, 0, r);
+                    got += r;
+                    p.add(r, name);
+                }
+                out.close();
+                out = null;
+                in.close();
+                in = null;
+                boolean okB = b.completePendingCommand(), okA = a.completePendingCommand();
+                if (!okA || !okB) throw new IOException("Kopieren unvollständig: " + name);
+                p.finished.incrementAndGet();
+                return;
+            } catch (Abort | NoRetry x) {
+                throw x;
+            } catch (IOException ex) {
+                p.done.addAndGet(-got);
+                src.drop();
+                dst.drop();
+                if (++tries > 4) throw ex;
+                p.emit(tries, true);
+                sleepCancel(1500L * tries);
+            } finally {
+                if (in != null) { try { in.close(); } catch (Exception ignored) { } }
+                if (out != null) { try { out.close(); } catch (Exception ignored) { } }
+            }
+        }
+    }
+
+    @PluginMethod
+    public void copy(final PluginCall call) {
+        final JSArray items = call.getArray("items", new JSArray());
+        final String target = call.getString("target", "/");
+        final String id = call.getString("id", "cp");
+        cancel = false;
+        xferRun(call, new Job() {
+            public JSObject run() throws Exception {
+                xStart("Kopiere auf der PS5");
+                boolean ok = false;
+                Conn src = new Conn(), dst = new Conn();
+                try {
+                    FTPClient f = src.get();
+                    List<Entry> list = new ArrayList<>();
+                    List<String> dirs = new ArrayList<>();
+                    for (int i = 0; i < items.length(); i++) {
+                        JSONObject it = items.getJSONObject(i);
+                        String path = it.getString("path");
+                        String name = baseName(path);
+                        if (target.equals(path) || target.startsWith(path.replaceAll("/+$", "") + "/")) throw new NoRetry("Ein Ordner kann nicht in sich selbst kopiert werden.");
+                        if (it.optBoolean("dir", false)) walk(f, path, name, list, dirs);
+                        else list.add(new Entry(path, "", name, it.optLong("size", 0)));
+                    }
+                    Set<String> made = new HashSet<>();
+                    FTPClient d = dst.get();
+                    for (String s : dirs) mkdirs(d, join(target, s), made);
+                    long total = 0;
+                    for (Entry e : list) total += Math.max(0, e.size);
+                    Prog p = new Prog(id, "Kopiere auf der PS5", total, list.size());
+                    List<String> failed = new ArrayList<>();
+                    for (Entry e : list) {
+                        if (cancel) throw new Abort();
+                        String to = join(e.sub.isEmpty() ? target : join(target, e.sub), e.name);
+                        try {
+                            copyOne(src, dst, e.remote, to, e.name, p);
+                        } catch (NoRetry nr) {
+                            failed.add(nr.getMessage());
+                        }
+                    }
+                    p.emit(0, true);
+                    ok = true;
+                    xStop("Fertig kopiert", (list.size() - failed.size()) + " Dateien · " + mb(p.done.get()));
+                    return result(list.size() - failed.size(), p.done.get(), failed);
+                } finally {
+                    src.drop();
+                    dst.drop();
+                    if (!ok) xStop(cancel ? null : "Kopieren fehlgeschlagen", "Öffne Fox PS5 für Details");
+                }
+            }
+        });
+    }
+
+    // ---------- Abgleich mit einem Ordner auf dem Handy ----------
+    @PluginMethod
+    public void pickTree(PluginCall call) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(call, i, "treeResult");
+    }
+
+    @ActivityCallback
+    private void treeResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Intent data = result.getData();
+        JSObject o = new JSObject();
+        if (result.getResultCode() == Activity.RESULT_OK && data != null && data.getData() != null) {
+            Uri u = data.getData();
+            try {
+                getContext().getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            } catch (Exception ignored) { }
+            DocumentFile d = DocumentFile.fromTreeUri(getContext(), u);
+            o.put("uri", u.toString());
+            o.put("name", d != null && d.getName() != null ? d.getName() : "Ordner");
+        }
+        call.resolve(o);
+    }
+
+    private void mapTree(DocumentFile d, String rel, Map<String, DocumentFile> files, Map<String, DocumentFile> dirs) {
+        dirs.put(rel, d);
+        for (DocumentFile k : d.listFiles()) {
+            String n = k.getName();
+            if (n == null) continue;
+            String r = rel.isEmpty() ? n : rel + "/" + n;
+            if (k.isDirectory()) mapTree(k, r, files, dirs);
+            else files.put(r, k);
+        }
+    }
+
+    private DocumentFile ensureDir(Map<String, DocumentFile> dirs, String rel) throws IOException {
+        DocumentFile d = dirs.get(rel);
+        if (d != null) return d;
+        int k = rel.lastIndexOf('/');
+        DocumentFile parent = ensureDir(dirs, k < 0 ? "" : rel.substring(0, k));
+        String n = k < 0 ? rel : rel.substring(k + 1);
+        DocumentFile ex = parent.findFile(n);
+        d = ex != null && ex.isDirectory() ? ex : parent.createDirectory(n);
+        if (d == null) throw new NoRetry("Ordner auf dem Handy nicht anlegbar: " + rel);
+        dirs.put(rel, d);
+        return d;
+    }
+
+    @PluginMethod
+    public void sync(final PluginCall call) {
+        final String tree = call.getString("tree", "");
+        final String remote = call.getString("remote", "/");
+        final boolean down = !"up".equals(call.getString("mode", "down"));
+        final String id = call.getString("id", "sync");
+        final int par = call.getInt("par", 3);
+        cancel = false;
+        xferRun(call, new Job() {
+            public JSObject run() throws Exception {
+                String title = down ? "Abgleich PS5 → Handy" : "Abgleich Handy → PS5";
+                xStart(title);
+                boolean ok = false;
+                try {
+                    DocumentFile root = DocumentFile.fromTreeUri(getContext(), Uri.parse(tree));
+                    if (root == null || !root.canRead()) throw new NoRetry("Der Ordner auf dem Handy ist nicht mehr erreichbar. Bitte den Abgleich neu einrichten.");
+                    TransferService.update(getContext(), "xfer", title, "Vergleiche …", -1);
+                    final Map<String, DocumentFile> lf = new HashMap<>();
+                    final Map<String, DocumentFile> ld = new HashMap<>();
+                    mapTree(root, "", lf, ld);
+                    List<Entry> rf = new ArrayList<>();
+                    List<String> rd = new ArrayList<>();
+                    Conn walker = new Conn();
+                    try {
+                        FTPClient f = walker.get();
+                        if (!f.changeWorkingDirectory(remote)) {
+                            if (down) throw new NoRetry("Ordner auf der PS5 nicht gefunden: " + remote);
+                            mkdirs(f, remote, new HashSet<String>());
+                        }
+                        walk(f, remote, "", rf, rd);
+                        if (!down) {
+                            // fehlende Ordner auf der PS5 anlegen
+                            Set<String> have = new HashSet<>(rd);
+                            Set<String> made = new HashSet<>();
+                            for (String r : ld.keySet()) if (!r.isEmpty() && !have.contains(r)) mkdirs(f, join(remote, r), made);
+                        }
+                    } finally {
+                        walker.drop();
+                    }
+                    List<Task> tasks = new ArrayList<>();
+                    long total = 0;
+                    int skipped = 0;
+                    final Prog[] pp = new Prog[1];
+                    if (down) {
+                        for (final Entry e : rf) {
+                            final String rel = e.sub.isEmpty() ? e.name : e.sub + "/" + e.name;
+                            DocumentFile have = lf.get(rel);
+                            if (have != null && have.length() == e.size) { skipped++; continue; }
+                            total += Math.max(0, e.size);
+                            final DocumentFile parent = ensureDir(ld, e.sub);
+                            final DocumentFile old = have;
+                            tasks.add(new Task() {
+                                public void run(Conn c) throws IOException {
+                                    if (old != null) old.delete();
+                                    DocumentFile nf = parent.createFile("application/octet-stream", e.name);
+                                    if (nf == null) throw new NoRetry(e.name + ": auf dem Handy nicht anlegbar");
+                                    Out o = new Out();
+                                    o.doc = nf;
+                                    o.os = getContext().getContentResolver().openOutputStream(nf.getUri(), "w");
+                                    boolean good = false;
+                                    try {
+                                        downloadOne(c, e, o, pp[0]);
+                                        good = true;
+                                    } finally {
+                                        finishOut(o, good);
+                                    }
+                                }
+                            });
+                        }
+                    } else {
+                        Map<String, Long> rs = new HashMap<>();
+                        for (Entry e : rf) rs.put(e.sub.isEmpty() ? e.name : e.sub + "/" + e.name, e.size);
+                        for (Map.Entry<String, DocumentFile> me : lf.entrySet()) {
+                            final String rel = me.getKey();
+                            final DocumentFile df = me.getValue();
+                            Long rsz = rs.get(rel);
+                            if (rsz != null && rsz == df.length()) { skipped++; continue; }
+                            total += df.length();
+                            final String to = join(remote, rel);
+                            final String name = df.getName();
+                            tasks.add(new Task() {
+                                public void run(Conn c) throws IOException {
+                                    uploadOne(c, df.getUri(), to, name, pp[0]);
+                                }
+                            });
+                        }
+                    }
+                    pp[0] = new Prog(id, title, total, tasks.size());
+                    List<String> failed = new ArrayList<>();
+                    runAll(tasks, par, failed);
+                    pp[0].emit(0, true);
+                    JSObject r = result(tasks.size() - failed.size(), pp[0].done.get(), failed);
+                    r.put("skipped", skipped);
+                    ok = true;
+                    xStop("Abgleich fertig", (tasks.size() - failed.size()) + " übertragen, " + skipped + " unverändert · " + mb(pp[0].done.get()));
+                    return r;
+                } finally {
+                    if (!ok) xStop(cancel ? null : "Abgleich fehlgeschlagen", "Öffne Fox PS5 für Details");
                 }
             }
         });
@@ -936,7 +1453,9 @@ public class PS5Plugin extends Plugin {
     public void getShared(PluginCall call) {
         JSObject o = new JSObject();
         o.put("files", pendingShared == null ? new JSArray() : pendingShared);
+        o.put("action", pendingAction);
         pendingShared = null;
+        pendingAction = null;
         call.resolve(o);
     }
 
@@ -945,16 +1464,49 @@ public class PS5Plugin extends Plugin {
         String name = safe(call.getString("name", ""));
         File from = new File(sharedDir(), name), to = new File(payDir(), name);
         try {
-            InputStream in = new FileInputStream(from);
-            OutputStream out = new FileOutputStream(to);
-            byte[] b = new byte[65536];
-            int r;
-            while ((r = in.read(b)) != -1) out.write(b, 0, r);
-            out.close();
-            in.close();
+            copyFile(from, to);
             call.resolve();
         } catch (Exception e) {
             call.reject("Konnte nicht übernommen werden: " + msg(e));
+        }
+    }
+
+    private static void copyFile(File from, File to) throws IOException {
+        InputStream in = new FileInputStream(from);
+        OutputStream out = new FileOutputStream(to);
+        byte[] b = new byte[65536];
+        int r;
+        while ((r = in.read(b)) != -1) out.write(b, 0, r);
+        out.close();
+        in.close();
+    }
+
+    // ---------- App-Kuerzel auf dem Startbildschirm ----------
+    @PluginMethod
+    public void setShortcuts(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            JSArray items = call.getArray("items", new JSArray());
+            List<ShortcutInfoCompat> list = new ArrayList<>();
+            IconCompat icon = IconCompat.createWithResource(ctx, ctx.getApplicationInfo().icon);
+            for (int i = 0; i < items.length() && i < 4; i++) {
+                JSONObject it = items.getJSONObject(i);
+                Intent in = new Intent(ctx, getActivity().getClass());
+                in.setAction(Intent.ACTION_VIEW);
+                in.setData(Uri.parse("foxps5://" + it.getString("action")));
+                in.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                String label = it.getString("label");
+                list.add(new ShortcutInfoCompat.Builder(ctx, it.getString("action"))
+                        .setShortLabel(label.length() > 24 ? label.substring(0, 24) : label)
+                        .setLongLabel(label)
+                        .setIcon(icon)
+                        .setIntent(in)
+                        .build());
+            }
+            ShortcutManagerCompat.setDynamicShortcuts(ctx, list);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(msg(e));
         }
     }
 
@@ -1049,6 +1601,31 @@ public class PS5Plugin extends Plugin {
         call.resolve();
     }
 
+    private long sendFile(String host, int port, File f) throws IOException {
+        Socket s = new Socket();
+        try {
+            try {
+                s.connect(new InetSocketAddress(host, port), 5000);
+            } catch (IOException e) {
+                throw new IOException("Port " + port + " ist zu. Läuft der Payload-Loader (elfldr / etaHEN) auf der PS5?");
+            }
+            s.setSoTimeout(20000);
+            OutputStream out = s.getOutputStream();
+            InputStream in = new FileInputStream(f);
+            byte[] b = new byte[65536];
+            int r;
+            long n = 0;
+            while ((r = in.read(b)) != -1) { out.write(b, 0, r); n += r; }
+            in.close();
+            out.flush();
+            try { s.shutdownOutput(); } catch (Exception ignored) { }
+            f.setLastModified(System.currentTimeMillis());
+            return n;
+        } finally {
+            try { s.close(); } catch (Exception ignored) { }
+        }
+    }
+
     @PluginMethod
     public void sendPayload(final PluginCall call) {
         final String host = call.getString("host", "").trim();
@@ -1059,34 +1636,87 @@ public class PS5Plugin extends Plugin {
         misc.execute(new Runnable() {
             @Override
             public void run() {
-                Socket s = new Socket();
                 try {
-                    try {
-                        s.connect(new InetSocketAddress(host, port), 5000);
-                    } catch (IOException e) {
-                        throw new IOException("Port " + port + " ist zu. Läuft der Payload-Loader (elfldr / etaHEN) auf der PS5?");
-                    }
-                    s.setSoTimeout(20000);
-                    OutputStream out = s.getOutputStream();
-                    InputStream in = new FileInputStream(f);
-                    byte[] b = new byte[65536];
-                    int r;
-                    long n = 0;
-                    while ((r = in.read(b)) != -1) { out.write(b, 0, r); n += r; }
-                    in.close();
-                    out.flush();
-                    try { s.shutdownOutput(); } catch (Exception ignored) { }
-                    f.setLastModified(System.currentTimeMillis());
                     JSObject o = new JSObject();
-                    o.put("bytes", n);
+                    o.put("bytes", sendFile(host, port, f));
                     call.resolve(o);
                 } catch (Exception e) {
                     call.reject(msg(e));
-                } finally {
-                    try { s.close(); } catch (Exception ignored) { }
                 }
             }
         });
+    }
+
+    // ---------- Autostart: Kette senden, sobald die PS5 (Loader) auftaucht ----------
+    @PluginMethod
+    public void watchStart(final PluginCall call) {
+        final String host = call.getString("host", "").trim();
+        final int port = call.getInt("port", 9021);
+        final int pause = call.getInt("pause", 5);
+        final boolean bg = Boolean.TRUE.equals(call.getBoolean("bg", false));
+        final JSArray names = call.getArray("names", new JSArray());
+        stopWatch();
+        if (host.isEmpty() || names.length() == 0) { call.reject("IP und Payload-Kette nötig."); return; }
+        if (bg) TransferService.start(getContext(), "watch", "Autostart aktiv", "Wartet auf die PS5 (" + host + ")");
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Thread me = Thread.currentThread();
+                boolean was = portOpen(host, port, 1500);
+                watchEvent("state", was ? "PS5 ist schon da – die Kette wird beim nächsten Start gesendet." : "Wartet auf die PS5 …", 0);
+                while (watchThread == me) {
+                    try { Thread.sleep(6000); } catch (InterruptedException e) { break; }
+                    if (watchThread != me) break;
+                    boolean now = portOpen(host, port, 1500);
+                    if (now && !was) {
+                        try { Thread.sleep(3000); } catch (InterruptedException e) { break; }
+                        int sent = 0;
+                        String err = null;
+                        for (int i = 0; i < names.length(); i++) {
+                            if (watchThread != me) break;
+                            try {
+                                File f = new File(payDir(), safe(names.getString(i)));
+                                watchEvent("sending", "Sende " + f.getName() + " …", sent);
+                                sendFile(host, port, f);
+                                sent++;
+                                if (i < names.length() - 1) Thread.sleep(pause * 1000L);
+                            } catch (Exception e) {
+                                err = msg(e);
+                                break;
+                            }
+                        }
+                        String text = err == null ? sent + " Payload" + (sent == 1 ? "" : "s") + " an " + host + " gesendet" : "Gestoppt nach " + sent + ": " + err;
+                        watchEvent(err == null ? "sent" : "error", text, sent);
+                        TransferService.note(getContext(), TransferService.ID_DONE, "Autostart", text);
+                    }
+                    was = now;
+                }
+            }
+        }, "FoxPS5-watch");
+        watchThread = t;
+        t.start();
+        call.resolve();
+    }
+
+    private void watchEvent(String type, String text, int sent) {
+        JSObject o = new JSObject();
+        o.put("type", type);
+        o.put("text", text);
+        o.put("sent", sent);
+        notifyListeners("watch", o);
+    }
+
+    private void stopWatch() {
+        Thread t = watchThread;
+        watchThread = null;
+        if (t != null) t.interrupt();
+        TransferService.stop(getContext(), "watch");
+    }
+
+    @PluginMethod
+    public void watchStop(PluginCall call) {
+        stopWatch();
+        call.resolve();
     }
 
     // ---------- Systemprotokoll (klog) mitlesen ----------
@@ -1094,6 +1724,8 @@ public class PS5Plugin extends Plugin {
     public void klogStart(final PluginCall call) {
         final String host = call.getString("host", "").trim();
         final int port = call.getInt("port", 9081);
+        klogAlarm = Boolean.TRUE.equals(call.getBoolean("alarm", false));
+        final boolean bg = Boolean.TRUE.equals(call.getBoolean("bg", false));
         klogClose();
         if (host.isEmpty()) { call.reject("Bitte die IP der PS5 eingeben."); return; }
         final Socket s = new Socket();
@@ -1110,6 +1742,7 @@ public class PS5Plugin extends Plugin {
                         throw new IOException("Port " + port + " ist zu. Läuft etaHEN mit Klog-Server?");
                     }
                     started = true;
+                    if (bg) TransferService.start(getContext(), "klog", "Systemprotokoll läuft", host + ":" + port);
                     call.resolve();
                     BufferedReader br = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
                     final List<String> buf = new ArrayList<>();
@@ -1120,6 +1753,7 @@ public class PS5Plugin extends Plugin {
                             String line = br.readLine();
                             if (line == null) break;
                             buf.add(line);
+                            if (klogAlarm && BAD.matcher(line).find()) alarm(line);
                         } catch (java.net.SocketTimeoutException te) {
                             // nichts Neues
                         }
@@ -1136,18 +1770,29 @@ public class PS5Plugin extends Plugin {
                 } finally {
                     boolean mine = klogSock == s;
                     try { s.close(); } catch (Exception ignored) { }
-                    if (mine && started) {
+                    TransferService.stop(getContext(), "klog");
+                    if (mine) {
                         klogSock = null;
-                        JSObject o = new JSObject();
-                        o.put("on", false);
-                        o.put("error", err == null ? "Die PS5 hat die Verbindung beendet." : err);
-                        notifyListeners("klogState", o);
-                    } else if (mine) {
-                        klogSock = null;
+                        if (started) {
+                            JSObject o = new JSObject();
+                            o.put("on", false);
+                            o.put("error", err == null ? "Die PS5 hat die Verbindung beendet." : err);
+                            notifyListeners("klogState", o);
+                        }
                     }
                 }
             }
         });
+    }
+
+    private void alarm(String line) {
+        long now = System.currentTimeMillis();
+        if (now - lastAlarm < 20000) return;
+        lastAlarm = now;
+        JSObject o = new JSObject();
+        o.put("line", line);
+        notifyListeners("klogAlarm", o);
+        if (!visible) TransferService.note(getContext(), TransferService.ID_ALARM, "Fehler im PS5-Protokoll", line.length() > 300 ? line.substring(0, 300) : line);
     }
 
     private void sendLines(List<String> buf) {
@@ -1168,6 +1813,13 @@ public class PS5Plugin extends Plugin {
     @PluginMethod
     public void klogStop(PluginCall call) {
         klogClose();
+        TransferService.stop(getContext(), "klog");
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void klogSetAlarm(PluginCall call) {
+        klogAlarm = Boolean.TRUE.equals(call.getBoolean("alarm", false));
         call.resolve();
     }
 

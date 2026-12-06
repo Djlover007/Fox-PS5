@@ -39,6 +39,7 @@ const perms = [
   '<uses-permission android:name="android.permission.WAKE_LOCK" />',
   '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
   '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />',
+  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />',
   '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
   '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
   '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />'
@@ -72,7 +73,9 @@ if (!xml.includes('android.intent.action.SEND')) {
 }
 if (!xml.includes('TransferService')) {
   xml = xml.replace('</application>',
-    '    <service android:name=".TransferService" android:exported="false" android:foregroundServiceType="dataSync" />\n    </application>');
+    '    <service android:name=".TransferService" android:exported="false" android:foregroundServiceType="dataSync|specialUse">\n' +
+    '            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Wartet auf die eigene PS5 im WLAN und liest ihr Systemprotokoll mit" />\n' +
+    '        </service>\n    </application>');
   console.log('Hintergrund-Dienst eingetragen');
 }
 if (!xml.includes('foxupdate')) {
