@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const METHODS = ['connect', 'disconnect', 'cancel', 'cancelOp', 'askNotify', 'setShortcuts', 'getShared', 'list', 'mkdir', 'rename', 'remove',
   'search', 'du', 'readFile', 'writeFile', 'saveLocal', 'download', 'pickFiles', 'pickFolder', 'upload', 'copy', 'pickTree', 'sync',
   'pickPayload', 'listPayloads', 'deletePayload', 'sharedToPayload', 'sendPayload', 'watchStart', 'watchStop',
-  'klogStart', 'klogStop', 'klogSetAlarm', 'scan', 'probe'];
+  'klogStart', 'klogStop', 'klogSetAlarm', 'scan', 'probe', 'urlInfo', 'urlToPs5'];
 
 const listeners = {};
 ipcRenderer.on('ps5-ev', (e, name, data) => { (listeners[name] || []).forEach((cb) => { try { cb(data); } catch (x) {} }); });

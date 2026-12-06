@@ -91,6 +91,7 @@ public class PS5Plugin extends Plugin {
     private volatile int cPort = 1337;
     private volatile boolean visible = true;
     private JSArray pendingShared;
+    private JSArray pendingLinks;
     private String pendingAction;
 
     private volatile Socket klogSock;
@@ -112,7 +113,9 @@ public class PS5Plugin extends Plugin {
         try {
             Intent i = getActivity().getIntent();
             String act = actionOf(i);
+            JSArray links = act == null ? linksOf(i) : null;
             if (act != null) pendingAction = act;
+            else if (links != null) pendingLinks = links;
             else {
                 JSArray a = takeIntent(i);
                 if (a != null && a.length() > 0) pendingShared = a;
@@ -128,6 +131,13 @@ public class PS5Plugin extends Plugin {
             JSObject o = new JSObject();
             o.put("action", act);
             notifyListeners("action", o, true);
+            return;
+        }
+        JSArray links = linksOf(intent);
+        if (links != null) {
+            JSObject o = new JSObject();
+            o.put("links", links);
+            notifyListeners("links", o, true);
             return;
         }
         JSArray a = takeIntent(intent);
@@ -1401,6 +1411,306 @@ public class PS5Plugin extends Plugin {
         });
     }
 
+    // ---------- Link aus dem Internet direkt auf die PS5 (das Handy leitet nur weiter) ----------
+    private static final String UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Mobile Safari/537.36 FoxPS5";
+
+    private static class UrlInfo {
+        String url, name, type;
+        long size = -1;
+        boolean ranges, html;
+    }
+
+    private static java.net.HttpURLConnection openHttp(String url, String range) throws IOException {
+        String u = url;
+        for (int hop = 0; hop < 10; hop++) {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Accept", "*/*");
+            c.setRequestProperty("Accept-Encoding", "identity");
+            if (range != null) c.setRequestProperty("Range", "bytes=" + range);
+            int code = c.getResponseCode();
+            if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) {
+                u = new java.net.URL(new java.net.URL(u), c.getHeaderField("Location")).toString();
+                c.disconnect();
+                continue;
+            }
+            return c;
+        }
+        throw new NoRetry("Zu viele Weiterleitungen.");
+    }
+
+    private static String nameFrom(String disp, String url) {
+        if (disp != null) {
+            java.util.regex.Matcher m = Pattern.compile("(?i)filename\\*=(?:UTF-8'')?\"?([^\";]+)").matcher(disp);
+            if (m.find()) { try { return java.net.URLDecoder.decode(m.group(1), "UTF-8"); } catch (Exception ignored) { } }
+            m = Pattern.compile("(?i)filename=\"?([^\";]+)").matcher(disp);
+            if (m.find()) return m.group(1).trim();
+        }
+        try {
+            String p = new java.net.URL(url).getPath();
+            String n = p.substring(p.lastIndexOf('/') + 1);
+            n = java.net.URLDecoder.decode(n, "UTF-8");
+            if (!n.isEmpty()) return n;
+        } catch (Exception ignored) { }
+        return "download.bin";
+    }
+
+    private static UrlInfo probeUrl(String url) throws IOException {
+        if (!url.matches("(?i)^https?://.+")) throw new NoRetry("Das ist kein gültiger Link (muss mit http:// oder https:// beginnen).");
+        java.net.HttpURLConnection c;
+        try {
+            c = openHttp(url, "0-0");
+        } catch (java.net.UnknownHostException e) {
+            throw new NoRetry("Adresse nicht gefunden. Ist das Handy online?");
+        }
+        try {
+            int code = c.getResponseCode();
+            UrlInfo i = new UrlInfo();
+            i.url = c.getURL().toString();
+            if (code == 404) throw new NoRetry("Datei nicht gefunden (404).");
+            if (code == 403 || code == 401) throw new NoRetry("Zugriff verweigert (" + code + "). Der Link ist evtl. abgelaufen oder braucht eine Anmeldung.");
+            if (code >= 400) throw new NoRetry("Der Server meldet Fehler " + code + ".");
+            i.type = c.getContentType() == null ? "" : c.getContentType();
+            i.html = i.type.toLowerCase(java.util.Locale.ROOT).startsWith("text/html");
+            String cr = c.getHeaderField("Content-Range");
+            if (code == 206 && cr != null && cr.contains("/")) {
+                i.ranges = true;
+                try { i.size = Long.parseLong(cr.substring(cr.lastIndexOf('/') + 1).trim()); } catch (Exception ignored) { }
+            } else {
+                i.size = c.getContentLengthLong();
+                i.ranges = "bytes".equalsIgnoreCase(c.getHeaderField("Accept-Ranges"));
+            }
+            i.name = safe(nameFrom(c.getHeaderField("Content-Disposition"), i.url));
+            return i;
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    @PluginMethod
+    public void urlInfo(final PluginCall call) {
+        final String url = call.getString("url", "").trim();
+        misc.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    UrlInfo i = probeUrl(url);
+                    JSObject o = new JSObject();
+                    o.put("url", i.url);
+                    o.put("name", i.name);
+                    o.put("size", i.size);
+                    o.put("ranges", i.ranges);
+                    o.put("html", i.html);
+                    o.put("type", i.type);
+                    call.resolve(o);
+                } catch (Exception e) {
+                    call.reject(msg(e));
+                }
+            }
+        });
+    }
+
+    // Tempo-Begrenzung (Bytes pro Sekunde, 0 = aus)
+    private static class Limiter {
+        final long bps;
+        long t0 = System.currentTimeMillis(), n;
+        Limiter(long bps) { this.bps = bps; }
+        void take(int k) throws Abort {
+            if (bps <= 0) return;
+            n += k;
+            long should = n * 1000 / bps, el = System.currentTimeMillis() - t0;
+            if (should > el) sleepCancel(should - el);
+        }
+    }
+
+    private static byte[] fetchRange(String url, long a, long b) throws IOException {
+        int tries = 0;
+        while (true) {
+            java.net.HttpURLConnection c = null;
+            try {
+                c = openHttp(url, a + "-" + b);
+                if (c.getResponseCode() != 206) throw new NoRetry("Der Server unterstützt keine Teilstücke mehr (" + c.getResponseCode() + ").");
+                int len = (int) (b - a + 1);
+                byte[] buf = new byte[len];
+                InputStream in = c.getInputStream();
+                int off = 0, r;
+                while (off < len && (r = in.read(buf, off, len - off)) != -1) {
+                    if (cancel) throw new Abort();
+                    off += r;
+                }
+                in.close();
+                if (off != len) throw new IOException("Teilstück unvollständig");
+                return buf;
+            } catch (Abort | NoRetry x) {
+                throw x;
+            } catch (IOException e) {
+                if (++tries > 4) throw e;
+                sleepCancel(1000L * tries);
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }
+    }
+
+    // Ab 'start' laden und in den offenen FTP-Strom schreiben
+    private void pump(final UrlInfo info, long start, OutputStream out, Prog p, int conns, Limiter lim) throws IOException {
+        if (info.ranges && info.size > 0 && conns > 1) {
+            final long chunk = conns > 8 ? 2L * 1048576 : 4L * 1048576;
+            ExecutorService pool = Executors.newFixedThreadPool(conns);
+            ArrayDeque<java.util.concurrent.Future<byte[]>> win = new ArrayDeque<>();
+            long next = start;
+            try {
+                while (next < info.size || !win.isEmpty()) {
+                    while (next < info.size && win.size() < conns + 2) {
+                        final long a = next, b = Math.min(info.size, next + chunk) - 1;
+                        win.add(pool.submit(new java.util.concurrent.Callable<byte[]>() {
+                            public byte[] call() throws Exception { return fetchRange(info.url, a, b); }
+                        }));
+                        next = b + 1;
+                    }
+                    byte[] data;
+                    try {
+                        data = win.poll().get();
+                    } catch (java.util.concurrent.ExecutionException ee) {
+                        Throwable t = ee.getCause();
+                        if (t instanceof IOException) throw (IOException) t;
+                        throw new IOException(String.valueOf(t));
+                    } catch (InterruptedException ie) {
+                        throw new Abort();
+                    }
+                    for (int off = 0; off < data.length; off += 65536) {
+                        if (cancel) throw new Abort();
+                        int k = Math.min(65536, data.length - off);
+                        out.write(data, off, k);
+                        p.add(k, info.name);
+                        lim.take(k);
+                    }
+                }
+            } finally {
+                pool.shutdownNow();
+            }
+        } else {
+            java.net.HttpURLConnection c = openHttp(info.url, start > 0 ? start + "-" : null);
+            try {
+                int code = c.getResponseCode();
+                if (start > 0 && code != 206) throw new NoRetry("Der Server kann nicht fortsetzen (" + code + ").");
+                if (code >= 400) throw new NoRetry("Der Server meldet Fehler " + code + ".");
+                InputStream in = c.getInputStream();
+                byte[] buf = new byte[65536];
+                int r;
+                long got = 0;
+                while ((r = in.read(buf)) != -1) {
+                    if (cancel) throw new Abort();
+                    out.write(buf, 0, r);
+                    got += r;
+                    p.add(r, info.name);
+                    lim.take(r);
+                }
+                in.close();
+                if (info.size > 0 && start + got < info.size) throw new IOException("Verbindung abgerissen (" + mb(start + got) + " von " + mb(info.size) + ")");
+            } finally {
+                c.disconnect();
+            }
+        }
+    }
+
+    @PluginMethod
+    public void urlToPs5(final PluginCall call) {
+        final String url = call.getString("url", "").trim();
+        final String dir = call.getString("dir", "/");
+        final String wantName = call.getString("name", "");
+        final int conns = Math.max(1, Math.min(16, call.getInt("conns", 8)));
+        final long limit = (long) (call.getDouble("limit", 0.0) * 1048576);
+        final String id = call.getString("id", "url");
+        cancel = false;
+        xferRun(call, new Job() {
+            public JSObject run() throws Exception {
+                xStart("Link → PS5");
+                boolean ok = false;
+                Conn c = new Conn();
+                String[] rem = {null};
+                try {
+                    UrlInfo info = probeUrl(url);
+                    if (info.html) throw new NoRetry("Der Link führt zu einer Webseite, nicht zu einer Datei. Füge einen direkten Download-Link ein (er endet meist auf den Dateinamen).");
+                    if (wantName != null && !wantName.trim().isEmpty()) info.name = safe(wantName.trim());
+                    String remote = join(dir, info.name);
+                    rem[0] = remote;
+                    Prog p = new Prog(id, "Link → PS5", Math.max(0, info.size), 1);
+                    Limiter lim = new Limiter(limit);
+                    long start = 0;
+                    int tries = 0;
+                    while (true) {
+                        OutputStream out = null;
+                        try {
+                            FTPClient f = c.get();
+                            if (start > 0) {
+                                long s = remoteSize(f, remote);
+                                if (s >= 0 && s <= start) { p.done.addAndGet(s - start); start = s; }
+                                else if (s > start) { p.done.set(0); start = 0; }
+                            }
+                            out = start > 0 ? f.appendFileStream(remote) : f.storeFileStream(remote);
+                            if (out == null) throw new NoRetry("Die PS5 nimmt die Datei nicht an (" + reply(f) + ")");
+                            pump(info, start, out, p, conns, lim);
+                            out.close();
+                            out = null;
+                            if (!f.completePendingCommand()) throw new IOException("Übertragung zur PS5 unvollständig");
+                            break;
+                        } catch (Abort | NoRetry x) {
+                            throw x;
+                        } catch (IOException e) {
+                            if (out != null) { try { out.close(); } catch (Exception ignored) { } }
+                            c.drop();
+                            if (++tries > 8) throw e;
+                            p.emit(tries, true);
+                            sleepCancel(2000L * tries);
+                            if (info.ranges) {
+                                start = p.done.get();
+                                try { UrlInfo again = probeUrl(url); info.url = again.url; } catch (Exception ignored) { }
+                            } else {
+                                p.done.set(0);
+                                start = 0;
+                            }
+                        }
+                    }
+                    p.finished.incrementAndGet();
+                    p.emit(0, true);
+                    JSObject r = result(1, p.done.get(), new ArrayList<String>());
+                    r.put("name", info.name);
+                    r.put("path", remote);
+                    ok = true;
+                    xStop("Fertig auf der PS5", info.name + " · " + mb(p.done.get()));
+                    return r;
+                } finally {
+                    c.drop();
+                    if (!ok) {
+                        if (cancel) {
+                            // halbe Datei auf der PS5 aufraeumen
+                            if (rem[0] != null) { try { Conn d = new Conn(); d.get().deleteFile(rem[0]); d.drop(); } catch (Exception ignored) { } }
+                        }
+                        xStop(cancel ? null : "Link-Download fehlgeschlagen", "Öffne Fox PS5 für Details");
+                    }
+                }
+            }
+        });
+    }
+
+    // Links aus "Teilen" (Text) herausziehen
+    private static JSArray linksOf(Intent i) {
+        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return null;
+        if (i.getParcelableExtra(Intent.EXTRA_STREAM) != null) return null;
+        String t = i.getStringExtra(Intent.EXTRA_TEXT);
+        if (t == null) return null;
+        java.util.regex.Matcher m = Pattern.compile("https?://\\S+").matcher(t);
+        JSArray a = new JSArray();
+        while (m.find()) a.put(m.group());
+        if (a.length() == 0) return null;
+        i.setAction(null);
+        return a;
+    }
+
     // ---------- Geteilte Dateien ("Teilen an Fox PS5") ----------
     private File sharedDir() {
         File d = new File(getContext().getCacheDir(), "shared");
@@ -1454,6 +1764,8 @@ public class PS5Plugin extends Plugin {
         JSObject o = new JSObject();
         o.put("files", pendingShared == null ? new JSArray() : pendingShared);
         o.put("action", pendingAction);
+        o.put("links", pendingLinks == null ? new JSArray() : pendingLinks);
+        pendingLinks = null;
         pendingShared = null;
         pendingAction = null;
         call.resolve(o);

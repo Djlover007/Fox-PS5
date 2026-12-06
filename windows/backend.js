@@ -6,7 +6,8 @@ const fsp = require('fs/promises');
 const path = require('path');
 const os = require('os');
 const net = require('net');
-const { Readable, Writable } = require('stream');
+const { Readable, Writable, PassThrough } = require('stream');
+const { once } = require('events');
 
 class NoRetry extends Error {}
 class Abort extends Error { constructor() { super('Abgebrochen'); } }
@@ -259,6 +260,90 @@ function createBackend(opts) {
       });
       s.once('close', () => { if (ok) { try { const t = new Date(); fs.utimesSync(file, t, t); } catch (e) {} resolve(n); } });
     });
+  }
+
+  // ---------- Links ----------
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 FoxPS5';
+  function nameFrom(disp, url) {
+    if (disp) {
+      let m = /filename\*=(?:UTF-8'')?"?([^";]+)/i.exec(disp);
+      if (m) { try { return decodeURIComponent(m[1]); } catch (e) {} }
+      m = /filename="?([^";]+)/i.exec(disp);
+      if (m) return m[1].trim();
+    }
+    try { const n = decodeURIComponent(new URL(url).pathname.split('/').pop()); if (n) return n; } catch (e) {}
+    return 'download.bin';
+  }
+  async function probeUrl(url) {
+    if (!/^https?:\/\/.+/i.test(url)) throw new NoRetry('Das ist kein gültiger Link (muss mit http:// oder https:// beginnen).');
+    let res;
+    try { res = await fetch(url, { headers: { 'User-Agent': UA, Range: 'bytes=0-0', 'Accept-Encoding': 'identity' }, redirect: 'follow' }); }
+    catch (e) { throw new NoRetry('Adresse nicht erreichbar. Ist der PC online? (' + ((e.cause && e.cause.code) || e.message) + ')'); }
+    try {
+      const code = res.status;
+      if (code === 404) throw new NoRetry('Datei nicht gefunden (404).');
+      if (code === 401 || code === 403) throw new NoRetry('Zugriff verweigert (' + code + '). Der Link ist evtl. abgelaufen oder braucht eine Anmeldung.');
+      if (code >= 400) throw new NoRetry('Der Server meldet Fehler ' + code + '.');
+      const type = res.headers.get('content-type') || '';
+      const i = { url: res.url, type, html: /^text\/html/i.test(type), size: -1, ranges: false };
+      const cr = res.headers.get('content-range');
+      if (code === 206 && cr && cr.includes('/')) { i.ranges = true; i.size = parseInt(cr.split('/').pop(), 10) || -1; }
+      else { i.size = parseInt(res.headers.get('content-length') || '-1', 10); i.ranges = /bytes/i.test(res.headers.get('accept-ranges') || ''); }
+      i.name = safe(nameFrom(res.headers.get('content-disposition'), i.url));
+      return i;
+    } finally { try { await res.body?.cancel(); } catch (e) {} }
+  }
+  function makeLimiter(bps) {
+    const t0 = Date.now(); let n = 0;
+    return async (k) => { if (!bps) return; n += k; const should = n * 1000 / bps, el = Date.now() - t0; if (should > el) await sleep(should - el); };
+  }
+  async function fetchRange(url, a, b) {
+    for (let tries = 0; ; tries++) {
+      try {
+        const res = await fetch(url, { headers: { 'User-Agent': UA, Range: 'bytes=' + a + '-' + b, 'Accept-Encoding': 'identity' } });
+        if (res.status !== 206) { try { await res.body?.cancel(); } catch (e) {} throw new NoRetry('Der Server unterstützt keine Teilstücke mehr (' + res.status + ').'); }
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (buf.length !== b - a + 1) throw new Error('Teilstück unvollständig');
+        return buf;
+      } catch (e) {
+        if (e instanceof NoRetry || cancel) throw e;
+        if (tries >= 4) throw e;
+        await sleep(1000 * (tries + 1));
+      }
+    }
+  }
+  async function writeOut(w, buf, p, name, lim) {
+    for (let off = 0; off < buf.length; off += 65536) {
+      if (cancel) throw new Abort();
+      const part = buf.subarray(off, Math.min(buf.length, off + 65536));
+      if (!w.write(part)) await once(w, 'drain');
+      p.add(part.length, name);
+      await lim(part.length);
+    }
+  }
+  async function pump(info, start, w, p, conns, lim) {
+    if (info.ranges && info.size > 0 && conns > 1) {
+      const chunk = conns > 8 ? 2 * 1048576 : 4 * 1048576;
+      const win = [];
+      let next = start;
+      while (next < info.size || win.length) {
+        while (next < info.size && win.length < conns + 2) {
+          const a = next, b = Math.min(info.size, next + chunk) - 1;
+          const pr = fetchRange(info.url, a, b); pr.catch(() => {});
+          win.push(pr); next = b + 1;
+        }
+        await writeOut(w, await win.shift(), p, info.name, lim);
+      }
+    } else {
+      const headers = { 'User-Agent': UA, 'Accept-Encoding': 'identity' };
+      if (start > 0) headers.Range = 'bytes=' + start + '-';
+      const res = await fetch(info.url, { headers });
+      if (start > 0 && res.status !== 206) throw new NoRetry('Der Server kann nicht fortsetzen (' + res.status + ').');
+      if (res.status >= 400) throw new NoRetry('Der Server meldet Fehler ' + res.status + '.');
+      let got = 0;
+      for await (const ch of res.body) { got += ch.length; await writeOut(w, Buffer.from(ch), p, info.name, lim); }
+      if (info.size > 0 && start + got < info.size) throw new Error('Verbindung abgerissen (' + mb(start + got) + ' von ' + mb(info.size) + ')');
+    }
   }
 
   const api = {
@@ -518,6 +603,59 @@ function createBackend(opts) {
       });
     },
 
+    // ---------- Link aus dem Internet → PS5 (der PC leitet nur weiter) ----------
+    async urlInfo(o) { const i = await probeUrl(String(o.url || '').trim()); return { url: i.url, name: i.name, size: i.size, ranges: i.ranges, html: i.html, type: i.type }; },
+    urlToPs5(o) {
+      cancel = false;
+      return onXfer(async () => {
+        const conns = Math.max(1, Math.min(16, o.conns || 8)), limit = (o.limit || 0) * 1048576;
+        const info = await probeUrl(String(o.url || '').trim());
+        if (info.html) throw new Error('Der Link führt zu einer Webseite, nicht zu einer Datei. Füge einen direkten Download-Link ein (er endet meist auf den Dateinamen).');
+        if (o.name) info.name = safe(o.name);
+        const remote = join(o.dir || '/', info.name);
+        const p = makeProg(o.id || 'url', 'Link → PS5', Math.max(0, info.size), 1);
+        const lim = makeLimiter(limit);
+        const c = new Conn();
+        let start = 0, tries = 0, ok = false;
+        try {
+          while (true) {
+            let pt = null;
+            try {
+              const cl = await c.get();
+              if (start > 0) {
+                const sz = await remoteSize(cl, remote);
+                if (sz >= 0 && sz <= start) { p.done += sz - start; start = sz; } else if (sz > start) { p.done = 0; start = 0; }
+              }
+              pt = new PassThrough({ highWaterMark: 4 * 1048576 });
+              const up = start > 0 ? cl.appendFrom(pt, remote) : cl.uploadFrom(pt, remote);
+              let ftpErr = null;
+              up.catch((e) => { ftpErr = e; pt.destroy(e); });
+              await pump(info, start, pt, p, conns, lim);
+              pt.end();
+              await up;
+              if (ftpErr) throw ftpErr;
+              break;
+            } catch (e) {
+              if (pt) pt.destroy();
+              if (cancel) throw new Abort();
+              if (e instanceof NoRetry || e instanceof Abort) throw e;
+              c.drop();
+              if (++tries > 8) throw e;
+              p.emit(tries, true);
+              await sleep(2000 * tries);
+              if (info.ranges) { start = p.done; try { info.url = (await probeUrl(String(o.url || '').trim())).url; } catch (x) {} }
+              else { p.done = 0; start = 0; }
+            }
+          }
+          p.finished = 1; p.emit(0, true); ok = true;
+          if (!isVisible()) notify('Fertig auf der PS5', info.name + ' · ' + mb(p.done));
+          return result(1, p.done, [], { name: info.name, path: remote });
+        } finally {
+          if (!ok && cancel) { try { const cl = await c.get(); await cl.remove(remote); } catch (x) {} }
+          c.drop();
+        }
+      });
+    },
     // ---------- Payloads ----------
     async pickPayload() {
       const files = await dialogs.openFiles(true, [{ name: 'Payloads', extensions: ['elf', 'bin', 'self', 'so'] }, { name: 'Alle Dateien', extensions: ['*'] }]);

@@ -278,7 +278,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function ic(n){return '<svg class="i"><use href="#i-'+n+'"/></svg>';}
 function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
-var set=Object.assign({host:'',port:1337,user:'',pass:'',pport:9021,kport:9081,theme:'auto',autoUpd:true,recent:[],favs:[],lastPath:{},consoles:[],sort:{k:'name',d:false},chain:[],chainPause:5,askedN:false,par:3,hist:[],syncs:[],auto:{on:false,bg:false},klogAlarm:true,klogBg:false},load('fp-set',{}));
+var set=Object.assign({host:'',port:1337,user:'',pass:'',pport:9021,kport:9081,theme:'auto',autoUpd:true,recent:[],favs:[],lastPath:{},consoles:[],sort:{k:'name',d:false},chain:[],chainPause:5,askedN:false,par:3,hist:[],syncs:[],auto:{on:false,bg:false},klogAlarm:true,klogBg:false,urlConns:8,urlLimit:0},load('fp-set',{}));
 function saveSet(){save('fp-set',set);}
 var tT;function toast(m,ms){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(function(){t.classList.remove('on');},ms||3800);}
 function isNative(){try{return !!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());}catch(e){return false;}}
@@ -427,7 +427,7 @@ function viewFiles(){
 }
 function xferBox(){
   var p=xfer.total?Math.min(100,Math.round(xfer.done/xfer.total*100)):0,sec=(Date.now()-xfer.t0)/1000,sp=sec>0.5?xfer.done/sec:0;
-  var arrow={up:'↑ ',down:'↓ ',cp:'⧉ ',sync:'⇄ '}[xfer.kind]||'';
+  var arrow={up:'↑ ',down:'↓ ',cp:'⧉ ',sync:'⇄ ',url:'🌐 '}[xfer.kind]||'';
   var h='<div class="xf" id="xf"><div class="top"><b id="xfN">'+arrow+esc(xfer.cur||xfer.name)+'</b><button class="btn sm" data-act="cancel">Abbrechen</button></div>'+
     '<div class="prog"><i id="xfB" style="width:'+p+'%"></i></div><small id="xfT">'+xText(p,sp)+'</small>';
   if(queue.length){
@@ -450,7 +450,7 @@ function onProgress(e){
   if(e.total)xfer.total=e.total;xfer.finished=e.finished||0;xfer.count=e.count||1;if(e.name)xfer.cur=e.name;
   var p=xfer.total?Math.min(100,Math.round(xfer.done/xfer.total*100)):0,sec=(Date.now()-xfer.t0)/1000,sp=sec>0.5?xfer.done/sec:0;
   var b=$('#xfB'),t=$('#xfT'),n=$('#xfN');if(b)b.style.width=p+'%';if(t)t.innerHTML=xText(p,sp);
-  if(n&&e.name)n.textContent=({up:'↑ ',down:'↓ ',cp:'⧉ ',sync:'⇄ '}[xfer.kind]||'')+e.name;
+  if(n&&e.name)n.textContent=({up:'↑ ',down:'↓ ',cp:'⧉ ',sync:'⇄ ',url:'🌐 '}[xfer.kind]||'')+e.name;
 }
 
 function viewPay(){
@@ -540,7 +540,8 @@ async function connect(){
     saveSet();
     toast('Verbunden mit '+(consoleName(set.host,set.port)||set.host)+(r&&r.system?' ('+r.system+')':''));
     if(set.auto.on)applyWatch();
-    cwd=set.lastPath[set.host]||'/';connecting=false;selMode=false;sel={};go('files');openDir(cwd,true);
+    cwd=set.lastPath[set.host]||'/';connecting=false;
+    if(pendingLinkText){var pl=pendingLinkText;pendingLinkText=null;setTimeout(function(){linkSheet(pl);},900);}selMode=false;sel={};go('files');openDir(cwd,true);
   }catch(e){conn=false;connecting=false;render();showErr('Verbindung fehlgeschlagen',e);}
 }
 function showErr(t,e){
@@ -591,7 +592,7 @@ function fmenu(i){
     '<button class="btn wide" data-act="del" data-i="'+i+'" style="color:var(--bad)">'+ic('trash')+'Löschen</button>');
 }
 function askNotifyOnce(){if(P&&!set.askedN){set.askedN=true;saveSet();try{P.askNotify();}catch(e){}}}
-var KIND_ERR={down:'Herunterladen fehlgeschlagen',up:'Hochladen fehlgeschlagen',cp:'Kopieren fehlgeschlagen',sync:'Abgleich fehlgeschlagen'};
+var KIND_ERR={url:'Link-Download fehlgeschlagen',down:'Herunterladen fehlgeschlagen',up:'Hochladen fehlgeschlagen',cp:'Kopieren fehlgeschlagen',sync:'Abgleich fehlgeschlagen'};
 function enqueue(job){
   askNotifyOnce();queue.push(job);
   if(!xfer)nextJob();else{toast('In die Warteschlange gestellt ('+queue.length+').');render();}
@@ -626,7 +627,8 @@ function downloadItems(list,dest,label){
 function uploadMenu(){
   openSheet('<h3>Auf die PS5 laden</h3><div class="srow"><small>Ziel: '+esc(cwd)+'</small></div>'+
     '<button class="btn pri wide" data-act="upFiles">'+ic('file')+'Dateien auswählen</button>'+
-    '<button class="btn wide" data-act="upFolder">'+ic('folder')+'Ganzen Ordner auswählen</button>');
+    '<button class="btn wide" data-act="upFolder">'+ic('folder')+'Ganzen Ordner auswählen</button>'+
+    '<button class="btn wide" data-act="linkSheet">'+ic('link')+'Aus dem Internet (Link einfügen)</button>');
 }
 function uploadFiles(files,label,dir){
   if(!files.length||!needP())return;
@@ -859,6 +861,7 @@ async function klogCopy(){
 function moreMenu(){
   openSheet('<h3>'+esc(cwd)+'</h3>'+
     '<button class="btn wide" data-act="sortMenu">'+ic('sort')+'Sortieren ('+SORTS[set.sort.k]+')</button>'+
+    '<button class="btn wide" data-act="linkSheet">'+ic('link')+'Link aus dem Internet hierher laden</button>'+
     '<button class="btn wide" data-act="searchSheet">'+ic('search')+'In allen Unterordnern suchen</button>'+
     '<button class="btn wide" data-act="duHere">'+ic('folder')+'Größe dieses Ordners</button>'+
     (cwd!=='/'?'<button class="btn wide" data-act="backupHere">'+ic('backup')+'Diesen Ordner als Sicherung laden</button>':'')+
@@ -934,6 +937,57 @@ function onOpProgress(e){
   o.textContent=e.found!=null?e.dirs+' Ordner durchsucht · '+e.found+' Treffer':mb(e.bytes)+' · '+e.files+' Dateien · '+e.dirs+' Ordner';
 }
 
+/* ================= Link aus dem Internet → PS5 ================= */
+function linkSheet(pre){
+  if(!conn){toast('Bitte zuerst mit der PS5 verbinden.');go('con');return;}
+  function c(n){return '<button class="chip" data-act="urlConns" data-k="'+n+'" aria-pressed="'+(set.urlConns===n)+'">'+n+'</button>';}
+  function l(n,t){return '<button class="chip" data-act="urlLimit" data-k="'+n+'" aria-pressed="'+(set.urlLimit===n)+'">'+t+'</button>';}
+  var cur=($('#links')||{}).value;
+  openSheet('<h3>Link → PS5</h3>'+
+    '<div><p class="lbl">Link(s) einfügen – einer pro Zeile</p><textarea id="links" rows="3" style="width:100%;resize:vertical;font:14px/1.4 var(--font-body)" placeholder="https://…/datei.zip" autocapitalize="off" autocomplete="off" spellcheck="false">'+esc(pre!=null?pre:(cur||''))+'</textarea></div>'+
+    '<button class="btn sm" data-act="linkPaste" style="align-self:flex-start">'+ic('copy')+'Aus Zwischenablage einfügen</button>'+
+    '<div class="srow"><b>Speichern in</b><small>'+esc(cwd)+'</small><small>Anderer Ordner? Erst dort hingehen, dann hier öffnen.</small></div>'+
+    '<div><p class="lbl">Verbindungen</p><div class="chips">'+c(1)+c(4)+c(8)+c(16)+'</div></div>'+
+    '<div><p class="lbl">Tempo-Limit</p><div class="chips">'+l(0,'Kein Limit')+l(2,'2 MB/s')+l(5,'5 MB/s')+l(10,'10 MB/s')+l(25,'25 MB/s')+'</div></div>'+
+    '<button class="btn pri wide" data-act="linkGo">'+ic('down')+'Auf die PS5 laden</button>'+
+    '<small class="hint" id="linkMsg">Das Handy lädt die Datei und schickt sie gleich weiter an die PS5 – auf dem Handy wird nichts gespeichert. Funktioniert mit direkten Download-Links.</small>');
+}
+async function linkGo(){
+  var raw=(($('#links')||{}).value||'');
+  var urls=raw.split(/\s+/).map(function(x){return x.trim();}).filter(function(x){return /^https?:\/\//i.test(x);});
+  if(!urls.length){toast('Bitte mindestens einen Link einfügen (beginnt mit http).');return;}
+  if(!needP())return;
+  var dir=cwd,msg=$('#linkMsg');
+  protGuard([dir+'/x'],'Dateien ablegen',async function(){
+    var okN=0,errs=[];
+    for(var k=0;k<urls.length;k++){
+      if(msg)msg.innerHTML='<span class="spin"></span> Prüfe Link '+(k+1)+' von '+urls.length+' …';
+      try{
+        var info=await P.urlInfo({url:urls[k]});
+        if(info.html){errs.push(urls[k]+': Webseite statt Datei – bitte direkten Download-Link nehmen.');continue;}
+        (function(u,inf){
+          enqueue({kind:'url',label:inf.name+' → '+dir,total:inf.size>0?inf.size:0,count:1,dir:dir,
+            run:function(){return P.urlToPs5({url:u,dir:dir,name:inf.name,conns:set.urlConns,limit:set.urlLimit,id:'url'});},
+            done:function(r){toast('„'+r.name+'“ ('+mb(r.bytes)+') liegt jetzt auf der PS5 in '+dir,5500);}});
+        })(urls[k],info);
+        okN++;
+      }catch(e){errs.push(urls[k].slice(0,60)+': '+errText(e));}
+    }
+    if(errs.length)openSheet('<h3>'+(okN?okN+' Link'+(okN>1?'s':'')+' in der Warteschlange':'Nicht geklappt')+'</h3><div class="sres">'+errs.map(function(t){return '<button><span class="tx"><small style="white-space:normal;color:var(--fg)">'+esc(t)+'</small></span></button>';}).join('')+'</div><button class="btn wide" data-act="close">OK</button>');
+    else{closeSheet();if(tab!=='files')go('files');}
+  });
+}
+async function linkPaste(){
+  try{var t=await navigator.clipboard.readText();var a=$('#links');if(a&&t){a.value=(a.value?a.value.replace(/\s*$/,'\n'):'')+t.trim();}else toast('Zwischenablage ist leer.');}
+  catch(e){toast('Lange ins Feld drücken › „Einfügen“.');var a2=$('#links');if(a2)a2.focus();}
+}
+function takeLinks(links){
+  if(!links||!links.length)return;
+  if(!conn){pendingLinkText=links.join('\n');toast('Link empfangen – verbinde dich mit der PS5, dann geht es weiter.',5000);go('con');return;}
+  go('files');setTimeout(function(){linkSheet(links.join('\n'));},300);
+}
+var pendingLinkText=null;
+
 /* ================= Abgleich ================= */
 function syncSheet(){
   var h='<h3>Abgleich</h3><small class="hint">Überträgt nur Neues und Geändertes (gleicher Name, andere Größe). Gelöscht wird nichts.</small>';
@@ -966,7 +1020,7 @@ function runSync(i){
 
 /* ================= Verlauf ================= */
 function histSheet(){
-  var K={down:'↓',up:'↑',cp:'⧉',sync:'⇄'};
+  var K={down:'↓',up:'↑',cp:'⧉',sync:'⇄',url:'🌐',pay:'➤'};
   openSheet('<h3>Verlauf</h3>'+(set.hist.length?'<div>'+set.hist.map(function(h){
     return '<div class="hrow"><span class="k'+(h.ok?'':' bad')+'">'+(K[h.kind]||'•')+'</span><span class="tx"><b>'+esc(h.label)+'</b><small>'+dateDE(h.t)+(h.bytes?' · '+mb(h.bytes):'')+(h.count?' · '+h.count+' Datei'+(h.count>1?'en':''):'')+(h.msg?' · '+esc(h.msg):'')+(h.ok?' · ✓':'')+'</small></span></div>';
   }).join('')+'</div><button class="btn wide" data-act="histClear">Verlauf leeren</button>':'<div class="srow"><small>Noch keine Übertragungen.</small></div>'));
@@ -1168,6 +1222,11 @@ document.addEventListener('click',async function(e){
     case 'qDel':queue.splice(i,1);render();break;
     case 'qClear':queue=[];render();toast('Warteschlange geleert.');break;
     case 'par':set.par=+b.dataset.k;saveSet();settingsSheet();break;
+    case 'linkSheet':linkSheet();break;
+    case 'linkGo':linkGo();break;
+    case 'linkPaste':linkPaste();break;
+    case 'urlConns':set.urlConns=+b.dataset.k;saveSet();linkSheet();break;
+    case 'urlLimit':set.urlLimit=+b.dataset.k;saveSet();linkSheet();break;
     case 'open':{var x=items[i];if(x){closeSheet();openDir(join(cwd,x.name));}break;}
     case 'fmenu':fmenu(i);break;
     case 'dl':{var z=items[i];if(z)downloadItems([z]);break;}
@@ -1222,8 +1281,10 @@ if(P){
   try{P.addListener('watch',onWatch);}catch(x){}
   try{P.addListener('klogAlarm',function(e){if(tab!=='log')toast('⚠ Fehler im PS5-Protokoll: '+String((e&&e.line)||'').slice(0,90),6000);});}catch(x){}
   try{P.addListener('action',function(e){doAction(e&&e.action);});}catch(x){}
+  try{P.addListener('links',function(e){takeLinks(e&&e.links);});}catch(x){}
   P.getShared().then(function(r){
     if(r&&r.action)setTimeout(function(){doAction(r.action);},900);
+    else if(r&&r.links&&r.links.length)setTimeout(function(){takeLinks(r.links);},900);
     else if(r&&r.files&&r.files.length)setTimeout(function(){takeShared(r.files);},1000);
   }).catch(function(){});
   updateShortcuts();
