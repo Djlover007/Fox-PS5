@@ -1079,6 +1079,7 @@ async function settingsSheet(){
     '<div class="srow line"><div><b>Zuletzt verbunden leeren</b><br><small>und gemerkte Ordner</small></div><button class="btn sm" data-act="clearHist">Leeren</button></div>'+
     '<div class="srow"><b>So funktioniert es</b><small>Fox PS5 verbindet sich per FTP mit dem Server, den etaHEN oder ftpsrv auf deiner gejailbreakten PS5 startet. Übertragungen laufen im Hintergrund weiter und setzen nach einem WLAN-Aussetzer an der gleichen Stelle fort. Heruntergeladenes landet unter Download/Fox PS5, Sicherungen unter Download/Fox PS5/Sicherungen.</small></div>'+
     '<div class="srow"><b>Vorsicht</b><small>Auf der PS5 kannst du Systemdateien löschen oder kaputt bearbeiten. Ändere nur, was du selbst angelegt hast. Nutze das nur mit deiner eigenen Konsole.</small></div>'+
+    (isNative()?'<button class="srow" style="border:0;text-align:left" data-act="openRemote"><b>Fox Remote öffnen</b><small>Die PS5-Oberfläche aufs Handy holen und spielen (Remote Play)</small></button>':'')+
     '<p class="hint" style="text-align:center">Fox PS5 · Design by <b style="color:var(--accent)">Mr.Fox</b></p>');
   var a=$('#autoUpd');if(a)a.addEventListener('change',function(e){set.autoUpd=e.target.checked;saveSet();});
 }
@@ -1169,6 +1170,7 @@ document.addEventListener('click',async function(e){
   var a=b.dataset.act, i=b.dataset.i!=null?+b.dataset.i:-1;
   switch(a){
     case 'settings':settingsSheet();break;
+    case 'openRemote':{var PR=plug('PS5');closeSheet();if(PR){try{var rr=await PR.openApp({package:'de.foxremote.app',fallbackUrl:'https://github.com/Djlover007/Fox-Remote/releases/latest'});if(rr&&rr.installed===false)toast('Fox Remote ist nicht installiert. Öffne die Download-Seite …',5000);}catch(x){toast('Konnte Fox Remote nicht öffnen.');}}break;}
     case 'close':closeSheet();break;
     case 'tab-files':go('files');if(conn&&!items.length&&!loading)openDir(cwd);break;
     case 'tab-con':go('con');break;

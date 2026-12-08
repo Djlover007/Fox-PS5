@@ -421,6 +421,34 @@ public class PS5Plugin extends Plugin {
         call.resolve();
     }
 
+    // Fox PS5: eine andere App oeffnen (z. B. Fox Remote), sonst ihre Download-Seite
+    @PluginMethod
+    public void openApp(PluginCall call) {
+        String pkg = call.getString("package", "");
+        String fallback = call.getString("fallbackUrl", "");
+        try {
+            Intent launch = pkg.isEmpty() ? null : getContext().getPackageManager().getLaunchIntentForPackage(pkg);
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(launch);
+                JSObject r = new JSObject();
+                r.put("installed", true);
+                call.resolve(r);
+                return;
+            }
+            if (!fallback.isEmpty()) {
+                Intent web = new Intent(Intent.ACTION_VIEW, Uri.parse(fallback));
+                web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(web);
+            }
+            JSObject r = new JSObject();
+            r.put("installed", false);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
     // ---------- Verbindung ----------
     @PluginMethod
     public void connect(final PluginCall call) {

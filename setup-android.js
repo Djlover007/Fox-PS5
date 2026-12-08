@@ -86,6 +86,14 @@ if (!xml.includes('foxupdate')) {
   console.log('Dateifreigabe eingetragen');
 }
 if (!xml.includes('requestLegacyExternalStorage')) xml = xml.replace('<application', '<application\n        android:requestLegacyExternalStorage="true"');
+// Fox PS5: damit der Knopf „Fox Remote öffnen“ die App sehen darf (Android 11+)
+if (!xml.includes('de.foxremote.app')) {
+  if (/<queries>/.test(xml))
+    xml = xml.replace('<queries>', '<queries>\n        <package android:name="de.foxremote.app" />');
+  else
+    xml = xml.replace('</manifest>', '    <queries>\n        <package android:name="de.foxremote.app" />\n    </queries>\n</manifest>');
+  console.log('Fox-Remote-Verknuepfung eingetragen');
+}
 fs.writeFileSync(manifest, xml);
 
 const res = path.join('android', 'app', 'src', 'main', 'res');
