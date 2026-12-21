@@ -278,7 +278,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function ic(n){return '<svg class="i"><use href="#i-'+n+'"/></svg>';}
 function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
-var set=Object.assign({host:'',port:1337,user:'',pass:'',pport:9021,kport:9081,theme:'auto',autoUpd:true,recent:[],favs:[],lastPath:{},consoles:[],sort:{k:'name',d:false},chain:[],chainPause:5,askedN:false,par:3,hist:[],syncs:[],auto:{on:false,bg:false},klogAlarm:true,klogBg:false,urlConns:8,urlLimit:0},load('fp-set',{}));
+var set=Object.assign({host:'',port:1337,user:'',pass:'',pport:9021,kport:9081,theme:'auto',autoUpd:true,recent:[],favs:[],lastPath:{},consoles:[],sort:{k:'name',d:false},chain:[],chainPause:5,askedN:false,par:3,hist:[],syncs:[],auto:{on:false,bg:false},klogAlarm:true,klogBg:false,urlConns:8,urlLimit:0,gh:[]},load('fp-set',{}));
 function saveSet(){save('fp-set',set);}
 var tT;function toast(m,ms){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(function(){t.classList.remove('on');},ms||3800);}
 function isNative(){try{return !!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());}catch(e){return false;}}
@@ -628,7 +628,8 @@ function uploadMenu(){
   openSheet('<h3>Auf die PS5 laden</h3><div class="srow"><small>Ziel: '+esc(cwd)+'</small></div>'+
     '<button class="btn pri wide" data-act="upFiles">'+ic('file')+'Dateien auswählen</button>'+
     '<button class="btn wide" data-act="upFolder">'+ic('folder')+'Ganzen Ordner auswählen</button>'+
-    '<button class="btn wide" data-act="linkSheet">'+ic('link')+'Aus dem Internet (Link einfügen)</button>');
+    '<button class="btn wide" data-act="linkSheet">'+ic('link')+'Aus dem Internet (Link einfügen)</button>'+
+    '<button class="btn wide" data-act="ghSheet">'+ic('down')+'Homebrew von GitHub</button>');
 }
 function uploadFiles(files,label,dir){
   if(!files.length||!needP())return;
@@ -862,6 +863,7 @@ function moreMenu(){
   openSheet('<h3>'+esc(cwd)+'</h3>'+
     '<button class="btn wide" data-act="sortMenu">'+ic('sort')+'Sortieren ('+SORTS[set.sort.k]+')</button>'+
     '<button class="btn wide" data-act="linkSheet">'+ic('link')+'Link aus dem Internet hierher laden</button>'+
+    '<button class="btn wide" data-act="ghSheet">'+ic('down')+'Homebrew von GitHub hierher laden</button>'+
     '<button class="btn wide" data-act="searchSheet">'+ic('search')+'In allen Unterordnern suchen</button>'+
     '<button class="btn wide" data-act="duHere">'+ic('folder')+'Größe dieses Ordners</button>'+
     (cwd!=='/'?'<button class="btn wide" data-act="backupHere">'+ic('backup')+'Diesen Ordner als Sicherung laden</button>':'')+
@@ -956,6 +958,9 @@ async function linkGo(){
   var raw=(($('#links')||{}).value||'');
   var urls=raw.split(/\s+/).map(function(x){return x.trim();}).filter(function(x){return /^https?:\/\//i.test(x);});
   if(!urls.length){toast('Bitte mindestens einen Link einfügen (beginnt mit http).');return;}
+  var ghp=urls.filter(function(u){return ghParse(u)&&!ghIsDirect(u);});
+  if(ghp.length&&ghp.length===urls.length){var gr2=ghAdd(ghp[0]);if(gr2){toast('GitHub-Seite erkannt – zeige die Releases.');ghOpen(gr2);}return;}
+  urls=urls.filter(function(u){return ghp.indexOf(u)<0;});
   if(!needP())return;
   var dir=cwd,msg=$('#linkMsg');
   protGuard([dir+'/x'],'Dateien ablegen',async function(){
@@ -987,6 +992,103 @@ function takeLinks(links){
   go('files');setTimeout(function(){linkSheet(links.join('\n'));},300);
 }
 var pendingLinkText=null;
+
+/* ================= Homebrew von GitHub-Releases ================= */
+var gh={cache:{},busy:false,open:null};
+function ghParse(s){
+  s=String(s||'').trim().replace(/\.git$/,'');
+  var m=s.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+)/i)||s.match(/^([\w.-]+)\/([\w.-]+)$/);
+  return m?m[1]+'/'+m[2]:null;
+}
+function ghIsDirect(u){return /github\.com\/[^\/]+\/[^\/]+\/releases\/download\//i.test(u)||/objects\.githubusercontent\.com/i.test(u);}
+async function ghApi(path){
+  var r=await fetchT('https://api.github.com/'+path,{headers:{'Accept':'application/vnd.github+json'}},15000);
+  if(r.status===404)throw new Error('Repo nicht gefunden oder hat keine Releases.');
+  if(r.status===403||r.status===429)throw new Error('GitHub-Limit erreicht (60 Abfragen pro Stunde). Bitte später nochmal.');
+  if(!r.ok)throw new Error('GitHub meldet Fehler '+r.status+'.');
+  return r.json();
+}
+async function ghReleases(repo,force){
+  var c=gh.cache[repo];
+  if(c&&!force&&Date.now()-c.t<600000)return c.list;
+  var list=await ghApi('repos/'+repo+'/releases?per_page=6');
+  list=(list||[]).filter(function(x){return !x.draft;}).map(function(x){return {tag:x.tag_name,name:x.name||x.tag_name,pre:!!x.prerelease,date:x.published_at,
+    assets:(x.assets||[]).map(function(a){return {name:a.name,size:a.size,url:a.browser_download_url};})};});
+  gh.cache[repo]={t:Date.now(),list:list};
+  return list;
+}
+function ghRepo(repo){return set.gh.filter(function(x){return x.repo.toLowerCase()===repo.toLowerCase();})[0];}
+function ghSheet(){
+  if(!conn){toast('Bitte zuerst mit der PS5 verbinden.');go('con');return;}
+  gh.open=null;
+  var h='<h3>Homebrew von GitHub</h3>'+
+    '<small class="hint">Lädt fertige Dateien aus GitHub-Releases (z. B. Payloads, Tools, Homebrew-Apps) direkt auf die PS5 in den aktuellen Ordner.</small>'+
+    '<div class="srow"><b>Speichern in</b><small>'+esc(cwd)+'</small></div>'+
+    '<div><p class="lbl">Repo hinzufügen</p><input type="text" id="ghIn" placeholder="github.com/name/repo oder name/repo" autocapitalize="off" autocomplete="off" spellcheck="false"></div>'+
+    '<div class="chips"><button class="btn sm pri" data-act="ghAdd">'+ic('plus')+'Hinzufügen</button><button class="btn sm" data-act="ghPasteIn">'+ic('copy')+'Einfügen</button>'+(set.gh.length?'<button class="btn sm" data-act="ghCheck">'+ic('refresh')+'Nach Updates schauen</button>':'')+'</div>';
+  if(set.gh.length)h+='<div class="sres">'+set.gh.map(function(y,i){
+      var nw=y.latest&&y.seen&&y.latest!==y.seen;
+      return '<div class="cons"><button class="tx" data-act="ghOpen" data-i="'+i+'"><b>'+esc(y.repo)+(nw?' · <span style="color:var(--accent)">Neu: '+esc(y.latest)+'</span>':'')+'</b><small>'+(y.seen?'Zuletzt geladen: '+esc(y.seen):'Noch nichts geladen')+'</small></button><button class="ib" data-act="ghDel" data-i="'+i+'" aria-label="Entfernen">'+ic('trash')+'</button></div>';
+    }).join('')+'</div>';
+  else h+='<div class="srow"><small>Noch keine Repos. Füge die GitHub-Seite einer Homebrew-App ein, die du nutzen willst.</small></div>';
+  h+='<small class="hint">Nur für Homebrew und Tools, die frei verteilt werden.</small>';
+  openSheet(h);
+}
+function ghAdd(val){
+  var repo=ghParse(val!=null?val:($('#ghIn')||{}).value);
+  if(!repo){toast('Bitte einen GitHub-Link oder name/repo eingeben.');return null;}
+  if(!ghRepo(repo)){set.gh.push({repo:repo,seen:'',latest:''});saveSet();}
+  return repo;
+}
+async function ghPasteIn(){
+  try{var t=await navigator.clipboard.readText();var a=$('#ghIn');if(a&&t)a.value=t.trim();else toast('Zwischenablage ist leer.');}
+  catch(e){toast('Lange ins Feld drücken › „Einfügen“.');var a2=$('#ghIn');if(a2)a2.focus();}
+}
+async function ghOpen(repo,force){
+  gh.open=repo;
+  openSheet('<h3>'+esc(repo)+'</h3><div class="empty"><span class="spin"></span>Lade Releases …</div>');
+  try{
+    var list=await ghReleases(repo,force);
+    if(gh.open!==repo)return;
+    var y=ghRepo(repo);if(y&&list[0]){y.latest=list[0].tag;saveSet();}
+    var h='<h3>'+esc(repo)+'</h3><div class="srow"><b>Speichern in</b><small>'+esc(cwd)+'</small></div>';
+    if(!list.length)h+='<div class="srow"><small>Dieses Repo hat keine Releases.</small></div>';
+    list.forEach(function(rel,ri){
+      h+='<div class="srow"><b>'+esc(rel.name)+(rel.name!==rel.tag?' ('+esc(rel.tag)+')':'')+(ri===0?' · neueste':'')+(rel.pre?' · Vorabversion':'')+'</b><small>'+(rel.date?dateDE(rel.date):'')+(y&&y.seen===rel.tag?' · zuletzt geladen':'')+'</small></div>';
+      if(!rel.assets.length)h+='<small class="hint">Keine Dateien in diesem Release.</small>';
+      else h+='<div class="sres">'+rel.assets.map(function(a,ai){
+        return '<button data-act="ghGet" data-k="'+ri+'" data-i="'+ai+'"><span class="tx"><b>'+ic('down')+' '+esc(a.name)+'</b><small>'+mb(a.size)+'</small></span></button>';
+      }).join('')+'</div>';
+    });
+    h+='<div class="chips"><button class="btn sm" data-act="ghBack">Zurück</button><button class="btn sm" data-act="ghReload">'+ic('refresh')+'Neu laden</button><button class="btn sm" data-act="ghWeb">'+ic('link')+'Auf GitHub ansehen</button></div>';
+    openSheet(h);
+  }catch(e){
+    if(gh.open!==repo)return;
+    openSheet('<h3>'+esc(repo)+'</h3><div class="empty"><b>Nicht geklappt</b><small>'+esc(errText(e))+'</small></div><div class="chips"><button class="btn sm" data-act="ghBack">Zurück</button><button class="btn sm pri" data-act="ghReload">Nochmal</button></div>');
+  }
+}
+function ghGet(ri,ai){
+  var repo=gh.open,c=gh.cache[repo];if(!c||!needP())return;
+  var rel=c.list[ri],a=rel&&rel.assets[ai];if(!a)return;
+  var dir=cwd;
+  protGuard([dir+'/x'],'Dateien ablegen',function(){
+    enqueue({kind:'url',label:a.name+' → '+dir,total:a.size||0,count:1,dir:dir,
+      run:function(){return P.urlToPs5({url:a.url,dir:dir,name:a.name,conns:set.urlConns,limit:set.urlLimit,id:'url'});},
+      done:function(r){var y=ghRepo(repo);if(y){y.seen=rel.tag;if(!y.latest)y.latest=rel.tag;saveSet();}toast('„'+r.name+'“ ('+mb(r.bytes)+') liegt jetzt auf der PS5 in '+dir,5500);}});
+    closeSheet();if(tab!=='files')go('files');
+  });
+}
+async function ghCheck(){
+  if(gh.busy)return;gh.busy=true;
+  var n=0,err=0;toast('Schaue nach Updates …',2000);
+  for(var i=0;i<set.gh.length;i++){
+    var y=set.gh[i];
+    try{var l=await ghReleases(y.repo,true);if(l[0]){y.latest=l[0].tag;if(y.seen&&y.seen!==y.latest)n++;}}catch(e){err++;}
+  }
+  gh.busy=false;saveSet();
+  toast(n?n+' Repo'+(n>1?'s haben':' hat')+' eine neue Version.':'Alles aktuell.'+(err?' ('+err+' nicht erreichbar)':''),4500);
+  if($('#ghIn'))ghSheet();
+}
 
 /* ================= Abgleich ================= */
 function syncSheet(){
@@ -1225,6 +1327,16 @@ document.addEventListener('click',async function(e){
     case 'qClear':queue=[];render();toast('Warteschlange geleert.');break;
     case 'par':set.par=+b.dataset.k;saveSet();settingsSheet();break;
     case 'linkSheet':linkSheet();break;
+    case 'ghSheet':ghSheet();break;
+    case 'ghAdd':{var gr=ghAdd();if(gr)ghOpen(gr);break;}
+    case 'ghPasteIn':ghPasteIn();break;
+    case 'ghOpen':{var go1=set.gh[i];if(go1)ghOpen(go1.repo);break;}
+    case 'ghDel':set.gh.splice(i,1);saveSet();ghSheet();break;
+    case 'ghBack':ghSheet();break;
+    case 'ghReload':if(gh.open)ghOpen(gh.open,true);break;
+    case 'ghGet':ghGet(+b.dataset.k,i);break;
+    case 'ghCheck':ghCheck();break;
+    case 'ghWeb':if(gh.open)window.open('https://github.com/'+gh.open+'/releases','_blank');break;
     case 'linkGo':linkGo();break;
     case 'linkPaste':linkPaste();break;
     case 'urlConns':set.urlConns=+b.dataset.k;saveSet();linkSheet();break;
