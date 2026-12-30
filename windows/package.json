@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable --publish never"
+    "dist": "electron-builder --win --publish never"
   },
   "dependencies": {
     "basic-ftp": "^5.3.1"
@@ -23,12 +23,32 @@
     "files": [
       "main.js",
       "preload.js",
+      "backend.js",
       "app/**",
       "fox.ico",
       "package.json"
     ],
     "win": {
-      "target": "portable",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "fox.ico"
     },
     "portable": {
@@ -36,6 +56,17 @@
     },
     "directories": {
       "output": "dist"
-    }
+    },
+    "nsis": {
+      "artifactName": "FoxPS5-Setup.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Fox PS5",
+      "installerIcon": "fox.ico",
+      "uninstallerIcon": "fox.ico"
+    },
+    "artifactName": "FoxPS5-Windows.${ext}"
   }
 }

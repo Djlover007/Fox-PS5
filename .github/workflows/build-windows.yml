@@ -38,7 +38,18 @@ jobs:
         working-directory: windows
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: npx electron-builder --win portable --publish never
+        run: npx electron-builder --win --publish never
+
+      - name: Prüfen, ob alle Dateien in der App stecken
+        working-directory: windows
+        shell: bash
+        run: |
+          npx --yes @electron/asar list dist/win-unpacked/resources/app.asar > asar.txt
+          for f in /main.js /preload.js /backend.js /app/index.html /node_modules/basic-ftp/package.json; do
+            grep -qx "$f" asar.txt || { echo "FEHLT in der App: $f"; exit 1; }
+          done
+          echo "Alle Dateien da"
+          ls -la dist/*.exe dist/*.zip
 
       - name: Release veröffentlichen
         uses: softprops/action-gh-release@v2
@@ -47,6 +58,13 @@ jobs:
           name: Fox PS5 für Windows ${{ github.run_number }}
           prerelease: true
           body: |
-            Fox PS5 für Windows – einfach FoxPS5.exe herunterladen und starten (keine Installation nötig).
+            Fox PS5 für Windows (Windows 10/11, 64 Bit). Drei Varianten – alle gleich:
+            • FoxPS5-Setup.exe – installieren, mit Startmenü- und Desktop-Verknüpfung (empfohlen)
+            • FoxPS5-Windows.zip – entpacken und „Fox PS5.exe“ starten, ohne Installation
+            • FoxPS5.exe – direkt starten (entpackt sich bei jedem Start in den Temp-Ordner)
             Falls Windows warnt: „Weitere Informationen“ › „Trotzdem ausführen“.
-          files: windows/dist/FoxPS5.exe
+            Bei Fehlern: Protokoll unter %APPDATA%\Fox PS5\fox-ps5-log.txt
+          files: |
+            windows/dist/FoxPS5-Setup.exe
+            windows/dist/FoxPS5-Windows.zip
+            windows/dist/FoxPS5.exe
