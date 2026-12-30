@@ -44,7 +44,7 @@ jobs:
         working-directory: windows
         shell: bash
         run: |
-          npx --yes @electron/asar list dist/win-unpacked/resources/app.asar > asar.txt
+          npx --yes @electron/asar list dist/win-unpacked/resources/app.asar | tr '\\' '/' | tr -d '\r' > asar.txt
           for f in /main.js /preload.js /backend.js /app/index.html /node_modules/basic-ftp/package.json; do
             grep -qx "$f" asar.txt || { echo "FEHLT in der App: $f"; exit 1; }
           done
